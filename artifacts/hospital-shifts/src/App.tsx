@@ -8,13 +8,14 @@ import SchedulePage from "./pages/schedule";
 import EmployeesPage from "./pages/employees";
 import ShiftsPage from "./pages/shifts";
 import ExceptionsPage from "./pages/exceptions";
+import StatsPage from "./pages/stats";
 import NotFound from "./pages/not-found";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      staleTime: 1000 * 60 * 5, // 5 mins
+      staleTime: 1000 * 60 * 2,
     }
   }
 });
@@ -27,6 +28,7 @@ function Router() {
         <Route path="/employees" component={EmployeesPage} />
         <Route path="/shifts" component={ShiftsPage} />
         <Route path="/exceptions" component={ExceptionsPage} />
+        <Route path="/stats" component={StatsPage} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>

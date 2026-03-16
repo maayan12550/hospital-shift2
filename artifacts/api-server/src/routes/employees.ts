@@ -16,8 +16,10 @@ router.post("/", async (req, res) => {
     res.status(400).json({ error: "name is required" });
     return;
   }
+  const { email } = req.body;
   const [employee] = await db.insert(employeesTable).values({
     name,
+    email: email ?? null,
     departmentOnCall: departmentOnCall ?? false,
     er1: er1 ?? false,
     er2: er2 ?? false,
@@ -41,8 +43,10 @@ router.get("/:id", async (req, res) => {
 router.put("/:id", async (req, res) => {
   const id = parseInt(req.params.id);
   const { name, departmentOnCall, er1, er2, wardOnCall, geriatrics, extraAttributes } = req.body;
+  const { email } = req.body;
   const updateData: Record<string, unknown> = {};
   if (name !== undefined) updateData.name = name;
+  if (email !== undefined) updateData.email = email;
   if (departmentOnCall !== undefined) updateData.departmentOnCall = departmentOnCall;
   if (er1 !== undefined) updateData.er1 = er1;
   if (er2 !== undefined) updateData.er2 = er2;

@@ -20,6 +20,7 @@ export const HealthCheckResponse = zod.object({
 export const ListEmployeesResponseItem = zod.object({
   id: zod.number(),
   name: zod.string(),
+  email: zod.string().nullish(),
   departmentOnCall: zod.boolean().describe("כוננות מחלקה"),
   er1: zod.boolean().describe("מיון 1"),
   er2: zod.boolean().describe("מיון 2"),
@@ -37,6 +38,7 @@ export const ListEmployeesResponse = zod.array(ListEmployeesResponseItem);
  */
 export const CreateEmployeeBody = zod.object({
   name: zod.string(),
+  email: zod.string().nullish(),
   departmentOnCall: zod.boolean(),
   er1: zod.boolean(),
   er2: zod.boolean(),
@@ -55,6 +57,7 @@ export const GetEmployeeParams = zod.object({
 export const GetEmployeeResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
+  email: zod.string().nullish(),
   departmentOnCall: zod.boolean().describe("כוננות מחלקה"),
   er1: zod.boolean().describe("מיון 1"),
   er2: zod.boolean().describe("מיון 2"),
@@ -75,6 +78,7 @@ export const UpdateEmployeeParams = zod.object({
 
 export const UpdateEmployeeBody = zod.object({
   name: zod.string().optional(),
+  email: zod.string().nullish(),
   departmentOnCall: zod.boolean().optional(),
   er1: zod.boolean().optional(),
   er2: zod.boolean().optional(),
@@ -86,6 +90,7 @@ export const UpdateEmployeeBody = zod.object({
 export const UpdateEmployeeResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
+  email: zod.string().nullish(),
   departmentOnCall: zod.boolean().describe("כוננות מחלקה"),
   er1: zod.boolean().describe("מיון 1"),
   er2: zod.boolean().describe("מיון 2"),
@@ -303,6 +308,41 @@ export const AutoAssignScheduleResponse = zod.array(
 );
 
 /**
+ * @summary Get statistics for a date range
+ */
+export const GetStatsQueryParams = zod.object({
+  startDate: zod.date(),
+  endDate: zod.date(),
+});
+
+export const GetStatsResponse = zod.object({
+  byEmployee: zod.array(
+    zod.object({
+      employeeId: zod.number(),
+      employeeName: zod.string(),
+      totalShifts: zod.number(),
+      byShiftType: zod.record(zod.string(), zod.number()),
+    }),
+  ),
+  byShiftType: zod.array(
+    zod.object({
+      shiftId: zod.number(),
+      shiftName: zod.string(),
+      shiftCategory: zod.string(),
+      totalAssignments: zod.number(),
+    }),
+  ),
+  byDay: zod.array(
+    zod.object({
+      date: zod.string(),
+      topEmployee: zod.string().nullish(),
+      topEmployeeShifts: zod.number(),
+      totalShifts: zod.number(),
+    }),
+  ),
+});
+
+/**
  * @summary Get employees eligible for a shift on a given date
  */
 export const GetEligibleEmployeesParams = zod.object({
@@ -316,6 +356,7 @@ export const GetEligibleEmployeesQueryParams = zod.object({
 export const GetEligibleEmployeesResponseItem = zod.object({
   id: zod.number(),
   name: zod.string(),
+  email: zod.string().nullish(),
   departmentOnCall: zod.boolean().describe("כוננות מחלקה"),
   er1: zod.boolean().describe("מיון 1"),
   er2: zod.boolean().describe("מיון 2"),

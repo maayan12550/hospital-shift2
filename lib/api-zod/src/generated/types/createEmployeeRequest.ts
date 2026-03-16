@@ -9,6 +9,7 @@ import type { CreateEmployeeRequestExtraAttributes } from "./createEmployeeReque
 
 export interface CreateEmployeeRequest {
   name: string;
+  email?: string | null;
   departmentOnCall: boolean;
   er1: boolean;
   er2: boolean;

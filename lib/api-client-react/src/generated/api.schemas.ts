@@ -13,6 +13,35 @@ export interface ErrorResponse {
   error: string;
 }
 
+export type StatsResponseByEmployeeItemByShiftType = { [key: string]: number };
+
+export type StatsResponseByEmployeeItem = {
+  employeeId: number;
+  employeeName: string;
+  totalShifts: number;
+  byShiftType: StatsResponseByEmployeeItemByShiftType;
+};
+
+export type StatsResponseByShiftTypeItem = {
+  shiftId: number;
+  shiftName: string;
+  shiftCategory: string;
+  totalAssignments: number;
+};
+
+export type StatsResponseByDayItem = {
+  date: string;
+  topEmployee?: string | null;
+  topEmployeeShifts: number;
+  totalShifts: number;
+};
+
+export interface StatsResponse {
+  byEmployee: StatsResponseByEmployeeItem[];
+  byShiftType: StatsResponseByShiftTypeItem[];
+  byDay: StatsResponseByDayItem[];
+}
+
 /**
  * Additional custom attributes
  */
@@ -21,6 +50,7 @@ export type EmployeeExtraAttributes = { [key: string]: boolean };
 export interface Employee {
   id: number;
   name: string;
+  email?: string | null;
   /** כוננות מחלקה */
   departmentOnCall: boolean;
   /** מיון 1 */
@@ -40,6 +70,7 @@ export type CreateEmployeeRequestExtraAttributes = { [key: string]: boolean };
 
 export interface CreateEmployeeRequest {
   name: string;
+  email?: string | null;
   departmentOnCall: boolean;
   er1: boolean;
   er2: boolean;
@@ -52,6 +83,7 @@ export type UpdateEmployeeRequestExtraAttributes = { [key: string]: boolean };
 
 export interface UpdateEmployeeRequest {
   name?: string;
+  email?: string | null;
   departmentOnCall?: boolean;
   er1?: boolean;
   er2?: boolean;
@@ -160,6 +192,11 @@ export type ListExceptionsParams = {
 
 export type ListSchedulesParams = {
   date?: string;
+};
+
+export type GetStatsParams = {
+  startDate: string;
+  endDate: string;
 };
 
 export type GetEligibleEmployeesParams = {

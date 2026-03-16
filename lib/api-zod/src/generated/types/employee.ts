@@ -10,6 +10,7 @@ import type { EmployeeExtraAttributes } from "./employeeExtraAttributes";
 export interface Employee {
   id: number;
   name: string;
+  email?: string | null;
   /** כוננות מחלקה */
   departmentOnCall: boolean;
   /** מיון 1 */

@@ -1,31 +1,57 @@
 import React, { useState } from "react";
-import { 
-  useListShifts, 
-  useCreateShift, 
-  useUpdateShift, 
+import {
+  useListShifts,
+  useCreateShift,
+  useUpdateShift,
   useDeleteShift,
   getListShiftsQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Edit2, Trash2, Layers, AlignLeft } from "lucide-react";
-import { 
-  Button, Card, CardContent, CardHeader, CardTitle, Input, Label, 
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-  Dialog, DialogContent, DialogHeader, DialogTitle, Checkbox, Badge,
+import { Plus, Edit2, Trash2, Layers } from "lucide-react";
+import {
+  Button, Card, CardContent, CardHeader, CardTitle, Input, Label,
+  Table, TableBody, TableCell, TableRow,
+  Dialog, DialogContent, DialogHeader, DialogTitle, Badge,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "../components/ui";
 
-const CATEGORIES = ["כוננות", "מיון", "מחלקות", "מיוחד"];
+const CATEGORIES = ["כוננות מחלקה", "מיון", "מחלקות", "מיוחד"];
+
+function CheckField({ label, checked, onChange }: { label: string, checked: boolean, onChange: (v: boolean) => void }) {
+  return (
+    <div
+      className={`flex items-center gap-2 p-2.5 rounded-lg border-2 cursor-pointer transition-all select-none ${checked ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40"}`}
+      onClick={() => onChange(!checked)}
+    >
+      <div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 transition-all ${checked ? "bg-primary border-primary" : "border-border"}`}>
+        {checked && <svg width="8" height="6" viewBox="0 0 10 8" fill="none"><path d="M1 4L4 7L9 1" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+      </div>
+      <span className="text-sm">{label}</span>
+    </div>
+  );
+}
+
+const emptyForm = {
+  name: "",
+  category: "מיוחד",
+  maxAssignees: 1,
+  requiresDepartmentOnCall: false,
+  requiresEr1: false,
+  requiresEr2: false,
+  requiresWardOnCall: false,
+  requiresGeriatrics: false,
+  extraRequirements: {} as Record<string, boolean>
+};
 
 export default function ShiftsPage() {
   const queryClient = useQueryClient();
   const { data: shifts = [], isLoading } = useListShifts();
-  
+
   const createMut = useCreateShift({
-    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListShiftsQueryKey() }) }
+    mutation: { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListShiftsQueryKey() }); setIsDialogOpen(false); } }
   });
   const updateMut = useUpdateShift({
-    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListShiftsQueryKey() }) }
+    mutation: { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListShiftsQueryKey() }); setIsDialogOpen(false); } }
   });
   const deleteMut = useDeleteShift({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListShiftsQueryKey() }) }
@@ -33,27 +59,11 @@ export default function ShiftsPage() {
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  
-  const [form, setForm] = useState({
-    name: "",
-    category: "מיוחד",
-    maxAssignees: 1,
-    requiresDepartmentOnCall: false,
-    requiresEr1: false,
-    requiresEr2: false,
-    requiresWardOnCall: false,
-    requiresGeriatrics: false,
-    extraRequirements: {} as Record<string, boolean>
-  });
-  
+  const [form, setForm] = useState(emptyForm);
   const [newReqKey, setNewReqKey] = useState("");
 
   const handleOpenCreate = () => {
-    setForm({
-      name: "", category: "מיוחד", maxAssignees: 1,
-      requiresDepartmentOnCall: false, requiresEr1: false, requiresEr2: false,
-      requiresWardOnCall: false, requiresGeriatrics: false, extraRequirements: {}
-    });
+    setForm(emptyForm);
     setEditingId(null);
     setNewReqKey("");
     setIsDialogOpen(true);
@@ -77,106 +87,113 @@ export default function ShiftsPage() {
   };
 
   const handleSave = () => {
-    if (!form.name.trim() || !form.category) return;
-    
-    // Parse maxAssignees as number
+    if (!form.name.trim()) return;
     const payload = { ...form, maxAssignees: Number(form.maxAssignees) || 1 };
-
     if (editingId) {
       updateMut.mutate({ id: editingId, data: payload });
     } else {
       createMut.mutate({ data: payload });
     }
-    setIsDialogOpen(false);
   };
 
-  const handleAddCustomReq = () => {
+  const handleAddReq = () => {
     if (newReqKey.trim()) {
-      setForm(prev => ({
-        ...prev,
-        extraRequirements: { ...prev.extraRequirements, [newReqKey.trim()]: true }
-      }));
+      setForm(p => ({ ...p, extraRequirements: { ...p.extraRequirements, [newReqKey.trim()]: true } }));
       setNewReqKey("");
     }
   };
 
-  // Group shifts by category for display
   const groupedShifts = shifts.reduce((acc, shift) => {
     if (!acc[shift.category]) acc[shift.category] = [];
     acc[shift.category].push(shift);
     return acc;
   }, {} as Record<string, typeof shifts>);
 
+  // All actual categories including ones not in predefined list
+  const allCategories = [...new Set([...CATEGORIES, ...shifts.map(s => s.category)])];
+
+  const CATEGORY_COLORS: Record<string, string> = {
+    "כוננות מחלקה": "hsl(var(--primary))",
+    "מיון": "hsl(195 70% 45%)",
+    "מחלקות": "hsl(150 55% 42%)",
+    "מיוחד": "hsl(30 80% 50%)",
+  };
+
   return (
-    <div className="space-y-8">
-      <div className="flex justify-between items-center bg-card p-6 rounded-2xl shadow-sm border border-border/50">
+    <div className="space-y-6">
+      <div className="flex justify-between items-center bg-card p-5 rounded-2xl border border-border/50 shadow-sm">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-3">
-            <Layers className="w-8 h-8 text-primary" /> סוגי משמרות
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <Layers className="w-6 h-6 text-primary" /> סוגי משמרות
           </h1>
-          <p className="text-muted-foreground mt-2">הגדרת דרישות התפקיד והתנאים לכל תורנות</p>
+          <p className="text-muted-foreground text-sm mt-1">הגדרת דרישות התפקיד לכל תורנות · {shifts.length} משמרות</p>
         </div>
-        <Button onClick={handleOpenCreate} size="lg" className="shadow-lg shadow-primary/20">
-          <Plus className="w-5 h-5 mr-2" /> תורנות חדשה
+        <Button onClick={handleOpenCreate} size="lg" className="gap-2 shadow-lg shadow-primary/20">
+          <Plus className="w-5 h-5" /> תורנות חדשה
         </Button>
       </div>
 
       {isLoading ? (
         <div className="text-center p-12 text-muted-foreground animate-pulse">טוען נתונים...</div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
-          {CATEGORIES.map(category => (
-            <Card key={category} className="border-t-4 border-t-primary/70">
-              <CardHeader className="pb-3 border-b border-border/30 bg-muted/10">
-                <CardTitle className="text-xl flex items-center justify-between">
-                  {category}
-                  <Badge variant="secondary" className="text-sm font-normal">
-                    {(groupedShifts[category] || []).length} תקנים
-                  </Badge>
+        <div className="grid gap-5 lg:grid-cols-2">
+          {allCategories.map(category => (
+            <Card key={category} className="overflow-hidden" style={{ borderTopWidth: 4, borderTopColor: CATEGORY_COLORS[category] || "hsl(var(--primary))" }}>
+              <CardHeader className="py-4 px-5 bg-muted/10 border-b border-border/30">
+                <CardTitle className="text-lg flex justify-between items-center">
+                  <span>{category}</span>
+                  <Badge variant="secondary">{(groupedShifts[category] || []).length} תקנים</Badge>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <Table>
                   <TableBody>
-                    {(groupedShifts[category] || []).length === 0 && (
+                    {(groupedShifts[category] || []).length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
+                        <TableCell colSpan={3} className="text-center text-muted-foreground py-8 text-sm">
                           אין משמרות בקטגוריה זו
                         </TableCell>
                       </TableRow>
-                    )}
-                    {(groupedShifts[category] || []).map(shift => (
-                      <TableRow key={shift.id} className="group">
-                        <TableCell className="font-semibold text-base py-4 w-1/3">
-                          {shift.name}
-                          <div className="text-xs font-normal text-muted-foreground mt-1">
-                            כמות מוקצים: {shift.maxAssignees}
-                          </div>
-                        </TableCell>
-                        <TableCell className="w-1/2">
-                          <div className="flex flex-wrap gap-1.5">
-                            {shift.requiresDepartmentOnCall && <Badge variant="outline" className="border-primary/30 text-primary bg-primary/5">כונן מחלקה</Badge>}
-                            {shift.requiresEr1 && <Badge variant="outline">מיון 1</Badge>}
-                            {shift.requiresEr2 && <Badge variant="outline">מיון 2</Badge>}
-                            {shift.requiresWardOnCall && <Badge variant="outline">תורן מחלקות</Badge>}
-                            {shift.requiresGeriatrics && <Badge variant="outline">תורן גריאטריה</Badge>}
-                            {Object.entries(shift.extraRequirements || {}).filter(([_,v])=>v).map(([k]) => (
-                              <Badge key={k} variant="secondary" className="bg-accent/10 text-accent-foreground border-accent/20">{k}</Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-left w-[100px]">
-                          <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(shift)} className="h-8 w-8 hover:bg-primary/10">
-                              <Edit2 className="w-4 h-4 text-primary" />
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => { if(confirm('למחוק?')) deleteMut.mutate({id: shift.id}) }} className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive">
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    ) : (groupedShifts[category] || []).map(shift => {
+                      const reqs = [
+                        shift.requiresDepartmentOnCall && "כונן מחלקה",
+                        shift.requiresEr1 && "מיון 1",
+                        shift.requiresEr2 && "מיון 2",
+                        shift.requiresWardOnCall && "תורן מחלקות",
+                        shift.requiresGeriatrics && "תורן גריאטריה",
+                        ...Object.entries(shift.extraRequirements || {}).filter(([, v]) => v).map(([k]) => k)
+                      ].filter(Boolean) as string[];
+
+                      return (
+                        <TableRow key={shift.id} className="group">
+                          <TableCell className="font-semibold py-3 w-2/5">
+                            {shift.name}
+                            <div className="text-xs font-normal text-muted-foreground mt-0.5">
+                              {shift.maxAssignees} תקן{shift.maxAssignees > 1 ? "ים" : ""}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3">
+                            <div className="flex flex-wrap gap-1">
+                              {reqs.length === 0 ? (
+                                <span className="text-xs text-muted-foreground">ללא דרישות</span>
+                              ) : reqs.map(r => (
+                                <Badge key={r} variant="outline" className="text-xs border-primary/30 text-primary bg-primary/5">{r}</Badge>
+                              ))}
+                            </div>
+                          </TableCell>
+                          <TableCell className="py-3 w-20">
+                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(shift)} className="h-8 w-8">
+                                <Edit2 className="w-3.5 h-3.5 text-primary" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => { if (confirm("למחוק?")) deleteMut.mutate({ id: shift.id }); }} className="h-8 w-8 hover:text-destructive">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </CardContent>
@@ -185,21 +202,26 @@ export default function ShiftsPage() {
         </div>
       )}
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl">
+      <Dialog open={isDialogOpen} onOpenChange={open => { if (!open) setIsDialogOpen(false); }}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? "עריכת משמרת" : "הוספת משמרת חדשה"}</DialogTitle>
           </DialogHeader>
-          
-          <div className="grid gap-6 py-4">
+
+          <div className="grid gap-5 py-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>שם משמרת/תורנות</Label>
-                <Input value={form.name} onChange={e => setForm({...form, name: e.target.value})} placeholder="לדוג: מיון 1" />
+                <Label>שם משמרת *</Label>
+                <Input
+                  value={form.name}
+                  onChange={e => setForm({ ...form, name: e.target.value })}
+                  placeholder="לדוג: מיון 1"
+                  onKeyDown={e => e.key === "Enter" && handleSave()}
+                />
               </div>
               <div className="space-y-2">
                 <Label>קטגוריה</Label>
-                <Select value={form.category} onValueChange={(v) => setForm({...form, category: v})}>
+                <Select value={form.category} onValueChange={v => setForm({ ...form, category: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
@@ -209,69 +231,63 @@ export default function ShiftsPage() {
             </div>
 
             <div className="space-y-2 w-1/2">
-               <Label>כמות תקנים למשמרת ביום (Max Assignees)</Label>
-               <Input type="number" min="1" value={form.maxAssignees} onChange={e => setForm({...form, maxAssignees: parseInt(e.target.value) || 1})} />
+              <Label>כמות תקנים (אנשים) ביום</Label>
+              <Input
+                type="number"
+                min="1"
+                max="20"
+                value={form.maxAssignees}
+                onChange={e => setForm({ ...form, maxAssignees: parseInt(e.target.value) || 1 })}
+              />
             </div>
 
-            <div className="space-y-3 bg-muted/40 p-5 rounded-xl border border-border/60">
-              <Label className="text-base text-primary border-b border-border/50 pb-2 block mb-4">דרישות סף לאיוש</Label>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <Label className="flex items-center gap-3">
-                  <Checkbox checked={form.requiresDepartmentOnCall} onChange={e => setForm({...form, requiresDepartmentOnCall: e.target.checked})} />
-                  חובה כוננות מחלקה
-                </Label>
-                <Label className="flex items-center gap-3">
-                  <Checkbox checked={form.requiresEr1} onChange={e => setForm({...form, requiresEr1: e.target.checked})} />
-                  חובה מיון 1
-                </Label>
-                <Label className="flex items-center gap-3">
-                  <Checkbox checked={form.requiresEr2} onChange={e => setForm({...form, requiresEr2: e.target.checked})} />
-                  חובה מיון 2
-                </Label>
-                <Label className="flex items-center gap-3">
-                  <Checkbox checked={form.requiresWardOnCall} onChange={e => setForm({...form, requiresWardOnCall: e.target.checked})} />
-                  חובה תורן מחלקות
-                </Label>
-                <Label className="flex items-center gap-3">
-                  <Checkbox checked={form.requiresGeriatrics} onChange={e => setForm({...form, requiresGeriatrics: e.target.checked})} />
-                  חובה תורן גריאטריה
-                </Label>
+            <div className="space-y-3 bg-muted/30 p-4 rounded-xl border border-border/50">
+              <Label className="text-sm font-bold text-primary">דרישות סף לאיוש</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <CheckField label="חובה כוננות מחלקה" checked={form.requiresDepartmentOnCall} onChange={v => setForm({ ...form, requiresDepartmentOnCall: v })} />
+                <CheckField label="חובה מיון 1" checked={form.requiresEr1} onChange={v => setForm({ ...form, requiresEr1: v })} />
+                <CheckField label="חובה מיון 2" checked={form.requiresEr2} onChange={v => setForm({ ...form, requiresEr2: v })} />
+                <CheckField label="חובה תורן מחלקות" checked={form.requiresWardOnCall} onChange={v => setForm({ ...form, requiresWardOnCall: v })} />
+                <CheckField label="חובה תורן גריאטריה" checked={form.requiresGeriatrics} onChange={v => setForm({ ...form, requiresGeriatrics: v })} />
               </div>
             </div>
 
             <div className="space-y-3">
               <Label>דרישות מיוחדות נוספות</Label>
-              <div className="flex flex-wrap gap-2">
-                {Object.entries(form.extraRequirements).map(([key, val]) => (
-                  <Badge 
-                    key={key} 
-                    variant={val ? "primary" : "outline"}
-                    className="cursor-pointer"
-                    onClick={() => setForm(p => ({
-                      ...p, extraRequirements: { ...p.extraRequirements, [key]: !val }
-                    }))}
-                  >
-                    {key}
-                  </Badge>
-                ))}
-              </div>
-              <div className="flex gap-2 items-center">
-                <Input 
-                  value={newReqKey} 
-                  onChange={(e) => setNewReqKey(e.target.value)} 
-                  placeholder="דרישה ספציפית (לדוג: פסיכיאטר מחוזי)" 
-                  className="w-1/2"
+              {Object.keys(form.extraRequirements).length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(form.extraRequirements).map(([key, val]) => (
+                    <Badge
+                      key={key}
+                      variant={val ? "default" : "outline"}
+                      className="cursor-pointer px-3 py-1.5 text-sm"
+                      onClick={() => setForm(p => ({ ...p, extraRequirements: { ...p.extraRequirements, [key]: !val } }))}
+                    >
+                      {key} {val ? "✓" : "✗"}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Input
+                  value={newReqKey}
+                  onChange={e => setNewReqKey(e.target.value)}
+                  placeholder="דרישה ספציפית"
+                  onKeyDown={e => e.key === "Enter" && handleAddReq()}
+                  className="flex-1"
                 />
-                <Button variant="secondary" type="button" onClick={handleAddCustomReq}>הוסף דרישה</Button>
+                <Button type="button" variant="secondary" onClick={handleAddReq}>הוסף</Button>
               </div>
             </div>
           </div>
 
           <div className="flex justify-end gap-3 pt-4 border-t border-border/50">
             <Button variant="ghost" onClick={() => setIsDialogOpen(false)}>ביטול</Button>
-            <Button onClick={handleSave} disabled={createMut.isPending || updateMut.isPending}>
-              {editingId ? "שמור שינויים" : "צור משמרת"}
+            <Button
+              onClick={handleSave}
+              disabled={!form.name.trim() || createMut.isPending || updateMut.isPending}
+            >
+              {createMut.isPending || updateMut.isPending ? "שומר..." : editingId ? "שמור שינויים" : "צור משמרת"}
             </Button>
           </div>
         </DialogContent>

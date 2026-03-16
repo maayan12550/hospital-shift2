@@ -363,6 +363,32 @@ paths:
                 items:
                   $ref: "#/components/schemas/ScheduleEntry"
 
+  /stats:
+    get:
+      operationId: getStats
+      tags: [schedule]
+      summary: Get statistics for a date range
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+
   /shifts/{id}/eligible-employees:
     get:
       operationId: getEligibleEmployees
@@ -408,6 +434,56 @@ components:
       required:
         - error
 
+    StatsResponse:
+      type: object
+      properties:
+        byEmployee:
+          type: array
+          items:
+            type: object
+            properties:
+              employeeId:
+                type: integer
+              employeeName:
+                type: string
+              totalShifts:
+                type: integer
+              byShiftType:
+                type: object
+                additionalProperties:
+                  type: integer
+            required: [employeeId, employeeName, totalShifts, byShiftType]
+        byShiftType:
+          type: array
+          items:
+            type: object
+            properties:
+              shiftId:
+                type: integer
+              shiftName:
+                type: string
+              shiftCategory:
+                type: string
+              totalAssignments:
+                type: integer
+            required: [shiftId, shiftName, shiftCategory, totalAssignments]
+        byDay:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              topEmployee:
+                type: string
+                nullable: true
+              topEmployeeShifts:
+                type: integer
+              totalShifts:
+                type: integer
+            required: [date, totalShifts, topEmployeeShifts]
+      required: [byEmployee, byShiftType, byDay]
+
     Employee:
       type: object
       properties:
@@ -415,6 +491,9 @@ components:
           type: integer
         name:
           type: string
+        email:
+          type: string
+          nullable: true
         departmentOnCall:
           type: boolean
           description: "כוננות מחלקה"
@@ -454,6 +533,9 @@ components:
       properties:
         name:
           type: string
+        email:
+          type: string
+          nullable: true
         departmentOnCall:
           type: boolean
         er1:
@@ -481,6 +563,9 @@ components:
       properties:
         name:
           type: string
+        email:
+          type: string
+          nullable: true
         departmentOnCall:
           type: boolean
         er1:
