@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { 
-  useListExceptions, 
-  useCreateException, 
+import {
+  useListExceptions,
+  useCreateException,
   useDeleteException,
   getListExceptionsQueryKey,
   useListEmployees
@@ -9,8 +9,8 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { formatShortDate, formatDate } from "../lib/utils";
 import { CalendarX, Plus, Trash2, Filter } from "lucide-react";
-import { 
-  Button, Card, CardContent, CardHeader, CardTitle, Input, Label, 
+import {
+  Button, Card, CardContent, CardHeader, Input, Label,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
   Dialog, DialogContent, DialogHeader, DialogTitle,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
@@ -19,9 +19,8 @@ import {
 export default function ExceptionsPage() {
   const queryClient = useQueryClient();
   const [filterEmployeeId, setFilterEmployeeId] = useState<string>("all");
-  const [filterMonth, setFilterMonth] = useState<string>(new Date().toISOString().substring(0, 7)); // YYYY-MM
-  
-  // Calculate start/end of selected month for filtering
+  const [filterMonth, setFilterMonth] = useState<string>(new Date().toISOString().substring(0, 7));
+
   const startDate = `${filterMonth}-01`;
   const endDate = new Date(parseInt(filterMonth.split('-')[0]), parseInt(filterMonth.split('-')[1]), 0).toISOString().split('T')[0];
 
@@ -35,7 +34,13 @@ export default function ExceptionsPage() {
   const { data: employees = [] } = useListEmployees();
 
   const createMut = useCreateException({
-    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListExceptionsQueryKey() }) }
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListExceptionsQueryKey() });
+        setIsAddOpen(false);
+        setForm(p => ({ ...p, reason: "" }));
+      }
+    }
   });
   const deleteMut = useDeleteException({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListExceptionsQueryKey() }) }
@@ -50,103 +55,104 @@ export default function ExceptionsPage() {
 
   const handleAdd = () => {
     if (!form.employeeId || !form.date) return;
-    createMut.mutate({ 
-      data: { 
-        employeeId: parseInt(form.employeeId), 
-        date: form.date, 
-        reason: form.reason || "לא צוינה סיבה" 
-      } 
+    createMut.mutate({
+      data: {
+        employeeId: parseInt(form.employeeId),
+        date: form.date,
+        reason: form.reason || "לא צוינה סיבה"
+      }
     });
-    setIsAddOpen(false);
-    setForm(p => ({ ...p, reason: "" }));
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-card to-muted/20 p-8 rounded-3xl border border-border shadow-sm">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-card p-5 rounded-2xl border border-border/50 shadow-sm">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-3">
-            <CalendarX className="w-8 h-8 text-destructive" /> יומן הסתייגויות
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <CalendarX className="w-6 h-6 text-destructive" /> יומן הסתייגויות
           </h1>
-          <p className="text-muted-foreground mt-2 text-lg">ניהול חופשות, מחלות, ואילוצי עובדים</p>
+          <p className="text-muted-foreground text-sm mt-1">ניהול חופשות, מחלות, ואילוצי עובדים</p>
         </div>
-        <Button onClick={() => setIsAddOpen(true)} size="lg" className="shadow-lg hover:shadow-xl">
-          <Plus className="w-5 h-5 mr-2" /> הוסף הסתייגות
+        <Button onClick={() => setIsAddOpen(true)} size="lg" className="gap-2 shadow-lg shadow-primary/20">
+          <Plus className="w-5 h-5" /> הוסף הסתייגות
         </Button>
       </div>
 
-      <Card className="border-none shadow-xl shadow-black/5 bg-card/80 backdrop-blur-sm">
-        <CardHeader className="border-b border-border/50 bg-muted/20">
-          <div className="flex flex-col sm:flex-row items-center gap-6">
-            <div className="flex items-center gap-2 text-muted-foreground font-medium">
+      <Card>
+        <CardHeader className="border-b border-border/40 py-3 px-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 text-muted-foreground text-sm font-medium">
               <Filter className="w-4 h-4" /> סינון:
             </div>
-            <div className="w-full sm:w-64">
+            <div className="w-48">
               <Select value={filterEmployeeId} onValueChange={setFilterEmployeeId}>
-                <SelectTrigger className="bg-background"><SelectValue placeholder="כל העובדים" /></SelectTrigger>
+                <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="כל העובדים" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">כל העובדים</SelectItem>
                   {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-full sm:w-48">
-              <Input 
-                type="month" 
-                value={filterMonth} 
-                onChange={(e) => setFilterMonth(e.target.value)} 
-                className="bg-background"
+            <div>
+              <Input
+                type="month"
+                value={filterMonth}
+                onChange={e => setFilterMonth(e.target.value)}
+                className="h-8 text-sm w-36"
               />
             </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-             <div className="p-12 text-center text-muted-foreground">טוען נתונים...</div>
+            <div className="p-12 text-center text-muted-foreground">טוען נתונים...</div>
           ) : (
             <Table>
               <TableHeader>
-                <TableRow className="bg-transparent hover:bg-transparent">
-                  <TableHead className="font-bold">תאריך</TableHead>
-                  <TableHead className="font-bold">עובד</TableHead>
-                  <TableHead className="font-bold">סיבה</TableHead>
-                  <TableHead></TableHead>
+                <TableRow>
+                  <TableHead>תאריך</TableHead>
+                  <TableHead>עובד</TableHead>
+                  <TableHead>סיבה</TableHead>
+                  <TableHead className="w-16"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {exceptions.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="h-48 text-center text-muted-foreground">
-                      <CalendarX className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                      לא נמצאו הסתייגויות בחודש זה
-                    </TableCell>
-                  </TableRow>
+                  <tr>
+                    <td colSpan={4} className="h-40 text-center text-muted-foreground">
+                      <div className="flex flex-col items-center gap-2">
+                        <CalendarX className="w-10 h-10 opacity-20" />
+                        לא נמצאו הסתייגויות בחודש זה
+                      </div>
+                    </td>
+                  </tr>
                 ) : (
-                  // Sort by date descending
-                  [...exceptions].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(exc => (
-                    <TableRow key={exc.id}>
-                      <TableCell className="font-medium">{formatDate(exc.date)}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                            {exc.employeeName.substring(0,2)}
+                  [...exceptions]
+                    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                    .map(exc => (
+                      <TableRow key={exc.id}>
+                        <TableCell className="font-medium">{formatDate(exc.date)}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                              {exc.employeeName.substring(0, 2)}
+                            </div>
+                            <span className="font-semibold">{exc.employeeName}</span>
                           </div>
-                          <span className="font-semibold">{exc.employeeName}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{exc.reason}</TableCell>
-                      <TableCell className="text-left">
-                         <Button 
-                           variant="ghost" 
-                           size="icon" 
-                           onClick={() => { if(confirm('מחק?')) deleteMut.mutate({id: exc.id}) }}
-                           className="hover:bg-destructive/10 hover:text-destructive text-muted-foreground"
-                         >
-                           <Trash2 className="w-4 h-4" />
-                         </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">{exc.reason}</TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => { if (confirm('מחק הסתייגות?')) deleteMut.mutate({ id: exc.id }); }}
+                            className="hover:bg-destructive/10 hover:text-destructive text-muted-foreground"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
                 )}
               </TableBody>
             </Table>
@@ -154,15 +160,15 @@ export default function ExceptionsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent>
+      <Dialog open={isAddOpen} onOpenChange={open => { if (!open) setIsAddOpen(false); }}>
+        <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>הוספת הסתייגות לעובד</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-3">
             <div className="space-y-2">
               <Label>בחר עובד</Label>
-              <Select value={form.employeeId} onValueChange={(v) => setForm({...form, employeeId: v})}>
+              <Select value={form.employeeId} onValueChange={v => setForm({ ...form, employeeId: v })}>
                 <SelectTrigger><SelectValue placeholder="בחר עובד מהרשימה" /></SelectTrigger>
                 <SelectContent>
                   {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
@@ -170,18 +176,23 @@ export default function ExceptionsPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>תאריך החופש/הסתייגות</Label>
-              <Input type="date" value={form.date} onChange={e => setForm({...form, date: e.target.value})} />
+              <Label>תאריך</Label>
+              <Input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
             </div>
             <div className="space-y-2">
               <Label>סיבה (אופציונלי)</Label>
-              <Input placeholder="לדוגמה: חופשה שנתית, מחלה..." value={form.reason} onChange={e => setForm({...form, reason: e.target.value})} />
+              <Input
+                placeholder="לדוגמה: חופשה שנתית, מחלה..."
+                value={form.reason}
+                onChange={e => setForm({ ...form, reason: e.target.value })}
+                onKeyDown={e => e.key === "Enter" && handleAdd()}
+              />
             </div>
           </div>
-          <div className="flex justify-end gap-3 mt-2">
+          <div className="flex justify-end gap-3 pt-3 border-t border-border/40">
             <Button variant="ghost" onClick={() => setIsAddOpen(false)}>ביטול</Button>
             <Button onClick={handleAdd} disabled={createMut.isPending || !form.employeeId}>
-              הוסף יומן
+              {createMut.isPending ? "שומר..." : "הוסף"}
             </Button>
           </div>
         </DialogContent>
