@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   useListExceptions,
   useCreateException,
@@ -8,49 +8,68 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatShortDate, formatDate } from "../lib/utils";
-import { CalendarX, Plus, Trash2, Filter } from "lucide-react";
+import { CalendarX, Plus, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react";
 import {
-  Button, Card, CardContent, CardHeader, Input, Label,
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Button, Card, CardContent, Input, Label,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "../components/ui";
+import { cn } from "../lib/utils";
+
+const HEBREW_MONTHS = [
+  "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
+  "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר",
+];
+
+const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+
+function getMonthDays(year: number, month: number): Date[] {
+  const days: Date[] = [];
+  const first = new Date(year, month, 1);
+  const last = new Date(year, month + 1, 0);
+  const startPad = first.getDay();
+  for (let i = startPad; i > 0; i--) days.push(new Date(year, month, 1 - i));
+  for (let d = 1; d <= last.getDate(); d++) days.push(new Date(year, month, d));
+  const endPad = 6 - last.getDay();
+  for (let i = 1; i <= endPad; i++) days.push(new Date(year, month + 1, i));
+  return days;
+}
 
 export default function ExceptionsPage() {
   const queryClient = useQueryClient();
+  const today = new Date();
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [filterEmployeeId, setFilterEmployeeId] = useState<string>("all");
-  const [filterMonth, setFilterMonth] = useState<string>(new Date().toISOString().substring(0, 7));
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
-  const startDate = `${filterMonth}-01`;
-  const endDate = new Date(parseInt(filterMonth.split('-')[0]), parseInt(filterMonth.split('-')[1]), 0).toISOString().split('T')[0];
+  const [form, setForm] = useState({
+    employeeId: "",
+    date: formatShortDate(today),
+    reason: ""
+  });
 
-  const params = {
+  const startDate = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-01`;
+  const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const endDate = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+
+  const { data: exceptions = [], isLoading } = useListExceptions({
     ...(filterEmployeeId !== "all" ? { employeeId: parseInt(filterEmployeeId) } : {}),
-    startDate,
-    endDate
-  };
-
-  const { data: exceptions = [], isLoading } = useListExceptions(params);
+    startDate, endDate,
+  });
   const { data: employees = [] } = useListEmployees();
 
   const createMut = useCreateException({
     mutation: {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListExceptionsQueryKey() });
-        setIsAddOpen(false);
-        setForm(p => ({ ...p, reason: "" }));
+        setShowAddForm(false);
+        setForm(p => ({ ...p, reason: "", employeeId: "" }));
       }
     }
   });
   const deleteMut = useDeleteException({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListExceptionsQueryKey() }) }
-  });
-
-  const [isAddOpen, setIsAddOpen] = useState(false);
-  const [form, setForm] = useState({
-    employeeId: "",
-    date: formatShortDate(new Date()),
-    reason: ""
   });
 
   const handleAdd = () => {
@@ -64,139 +83,221 @@ export default function ExceptionsPage() {
     });
   };
 
+  const prevMonth = () => { if (viewMonth === 0) { setViewYear(y => y - 1); setViewMonth(11); } else setViewMonth(m => m - 1); };
+  const nextMonth = () => { if (viewMonth === 11) { setViewYear(y => y + 1); setViewMonth(0); } else setViewMonth(m => m + 1); };
+
+  // Build map: date → exceptions[]
+  const excMap = useMemo(() => {
+    const map: Record<string, typeof exceptions> = {};
+    for (const exc of exceptions) {
+      if (!map[exc.date]) map[exc.date] = [];
+      map[exc.date].push(exc);
+    }
+    return map;
+  }, [exceptions]);
+
+  const calendarDays = getMonthDays(viewYear, viewMonth);
+  const selectedDayExceptions = selectedDay ? (excMap[selectedDay] ?? []) : [];
+
+  const handleDayClick = (dateStr: string, isCurrentMonth: boolean) => {
+    if (!isCurrentMonth) return;
+    setSelectedDay(prev => prev === dateStr ? null : dateStr);
+    setForm(p => ({ ...p, date: dateStr }));
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-card p-5 rounded-2xl border border-border/50 shadow-sm">
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-center gap-3 bg-card p-4 rounded-2xl border border-border/50 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <CalendarX className="w-6 h-6 text-destructive" /> יומן הסתייגויות
+            <CalendarX className="w-5 h-5 text-destructive" /> יומן הסתייגויות
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">ניהול חופשות, מחלות, ואילוצי עובדים</p>
+          <p className="text-muted-foreground text-sm mt-0.5">
+            {exceptions.length} הסתייגויות ב{HEBREW_MONTHS[viewMonth]}
+          </p>
         </div>
-        <Button onClick={() => setIsAddOpen(true)} size="lg" className="gap-2 shadow-lg shadow-primary/20">
-          <Plus className="w-5 h-5" /> הוסף הסתייגות
-        </Button>
+        <div className="flex gap-2 flex-wrap">
+          {/* Employee filter */}
+          <Select value={filterEmployeeId} onValueChange={setFilterEmployeeId}>
+            <SelectTrigger className="w-40 h-9 text-sm">
+              <SelectValue placeholder="כל העובדים" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">כל העובדים</SelectItem>
+              {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button onClick={() => setShowAddForm(v => !v)} className="gap-2" variant={showAddForm ? "secondary" : "default"}>
+            {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            {showAddForm ? "סגור" : "הוסף הסתייגות"}
+          </Button>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader className="border-b border-border/40 py-3 px-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 text-muted-foreground text-sm font-medium">
-              <Filter className="w-4 h-4" /> סינון:
+      {/* Inline Add Form */}
+      {showAddForm && (
+        <Card className="border-2 border-primary/30 shadow-md">
+          <CardContent className="p-5">
+            <h3 className="font-bold text-primary mb-4 pb-2 border-b border-border/40">הוספת הסתייגות לעובד</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label>עובד</Label>
+                <Select value={form.employeeId} onValueChange={v => setForm({ ...form, employeeId: v })}>
+                  <SelectTrigger><SelectValue placeholder="בחר עובד" /></SelectTrigger>
+                  <SelectContent>
+                    {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>תאריך</Label>
+                <Input
+                  type="date"
+                  value={form.date}
+                  onChange={e => setForm({ ...form, date: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>סיבה (אופציונלי)</Label>
+                <Input
+                  placeholder="חופשה, מחלה..."
+                  value={form.reason}
+                  onChange={e => setForm({ ...form, reason: e.target.value })}
+                  onKeyDown={e => e.key === "Enter" && handleAdd()}
+                />
+              </div>
             </div>
-            <div className="w-48">
-              <Select value={filterEmployeeId} onValueChange={setFilterEmployeeId}>
-                <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="כל העובדים" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">כל העובדים</SelectItem>
-                  {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="flex justify-end gap-3 mt-4">
+              <Button variant="ghost" onClick={() => setShowAddForm(false)}>ביטול</Button>
+              <Button onClick={handleAdd} disabled={createMut.isPending || !form.employeeId}>
+                {createMut.isPending ? "שומר..." : "הוסף"}
+              </Button>
             </div>
-            <div>
-              <Input
-                type="month"
-                value={filterMonth}
-                onChange={e => setFilterMonth(e.target.value)}
-                className="h-8 text-sm w-36"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-12 text-center text-muted-foreground">טוען נתונים...</div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>תאריך</TableHead>
-                  <TableHead>עובד</TableHead>
-                  <TableHead>סיבה</TableHead>
-                  <TableHead className="w-16"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {exceptions.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="h-40 text-center text-muted-foreground">
-                      <div className="flex flex-col items-center gap-2">
-                        <CalendarX className="w-10 h-10 opacity-20" />
-                        לא נמצאו הסתייגויות בחודש זה
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  [...exceptions]
-                    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-                    .map(exc => (
-                      <TableRow key={exc.id}>
-                        <TableCell className="font-medium">{formatDate(exc.date)}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                              {exc.employeeName.substring(0, 2)}
-                            </div>
-                            <span className="font-semibold">{exc.employeeName}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{exc.reason}</TableCell>
-                        <TableCell>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => { if (confirm('מחק הסתייגות?')) deleteMut.mutate({ id: exc.id }); }}
-                            className="hover:bg-destructive/10 hover:text-destructive text-muted-foreground"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
-      <Dialog open={isAddOpen} onOpenChange={open => { if (!open) setIsAddOpen(false); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>הוספת הסתייגות לעובד</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-3">
-            <div className="space-y-2">
-              <Label>בחר עובד</Label>
-              <Select value={form.employeeId} onValueChange={v => setForm({ ...form, employeeId: v })}>
-                <SelectTrigger><SelectValue placeholder="בחר עובד מהרשימה" /></SelectTrigger>
-                <SelectContent>
-                  {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>תאריך</Label>
-              <Input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>סיבה (אופציונלי)</Label>
-              <Input
-                placeholder="לדוגמה: חופשה שנתית, מחלה..."
-                value={form.reason}
-                onChange={e => setForm({ ...form, reason: e.target.value })}
-                onKeyDown={e => e.key === "Enter" && handleAdd()}
-              />
-            </div>
+      {/* Calendar + Detail panel */}
+      <div className={cn("grid gap-4", selectedDay ? "lg:grid-cols-[1fr_280px]" : "grid-cols-1")}>
+        {/* Calendar Card */}
+        <Card className="overflow-hidden">
+          {/* Month navigation */}
+          <div className="flex items-center justify-between px-4 py-3 border-b border-border/40 bg-muted/20">
+            <Button variant="ghost" size="icon" onClick={nextMonth}><ChevronRight className="w-4 h-4" /></Button>
+            <span className="font-bold text-base">{HEBREW_MONTHS[viewMonth]} {viewYear}</span>
+            <Button variant="ghost" size="icon" onClick={prevMonth}><ChevronLeft className="w-4 h-4" /></Button>
           </div>
-          <div className="flex justify-end gap-3 pt-3 border-t border-border/40">
-            <Button variant="ghost" onClick={() => setIsAddOpen(false)}>ביטול</Button>
-            <Button onClick={handleAdd} disabled={createMut.isPending || !form.employeeId}>
-              {createMut.isPending ? "שומר..." : "הוסף"}
-            </Button>
+
+          {/* Day headers */}
+          <div className="grid grid-cols-7 border-b border-border/30 bg-muted/10">
+            {DAY_NAMES.map(d => (
+              <div key={d} className="py-2 text-center text-xs font-semibold text-muted-foreground">{d}</div>
+            ))}
           </div>
-        </DialogContent>
-      </Dialog>
+
+          {/* Calendar grid */}
+          {isLoading ? (
+            <div className="h-64 flex items-center justify-center text-muted-foreground animate-pulse">טוען...</div>
+          ) : (
+            <div className="grid grid-cols-7">
+              {calendarDays.map((day, idx) => {
+                const isCurrentMonth = day.getMonth() === viewMonth;
+                const dateStr = formatShortDate(day);
+                const isToday = dateStr === formatShortDate(today);
+                const dayExcs = excMap[dateStr] ?? [];
+                const isSelected = selectedDay === dateStr;
+                const hasExcs = dayExcs.length > 0 && isCurrentMonth;
+
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => handleDayClick(dateStr, isCurrentMonth)}
+                    className={cn(
+                      "min-h-[72px] p-1.5 border-b border-l border-border/30 transition-all",
+                      isCurrentMonth ? "cursor-pointer hover:bg-primary/5" : "opacity-25 cursor-default bg-muted/5",
+                      isSelected && "bg-primary/10 ring-2 ring-inset ring-primary/30",
+                      !isCurrentMonth && "bg-muted/5"
+                    )}
+                  >
+                    <div className={cn(
+                      "w-6 h-6 flex items-center justify-center rounded-full text-xs font-semibold mb-1",
+                      isToday ? "bg-primary text-primary-foreground shadow" : ""
+                    )}>
+                      {day.getDate()}
+                    </div>
+                    {hasExcs && (
+                      <div className="space-y-0.5">
+                        {dayExcs.slice(0, 2).map(exc => (
+                          <div key={exc.id} className="text-[10px] bg-destructive/10 text-destructive rounded px-1 py-0.5 truncate font-medium leading-tight">
+                            {exc.employeeName}
+                          </div>
+                        ))}
+                        {dayExcs.length > 2 && (
+                          <div className="text-[10px] text-muted-foreground px-1">+{dayExcs.length - 2} עוד</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        {/* Day detail panel */}
+        {selectedDay && (
+          <Card className="overflow-hidden h-fit sticky top-4">
+            <div className="px-4 py-3 border-b border-border/40 bg-muted/20 flex items-center justify-between">
+              <span className="font-bold text-sm">
+                {new Date(selectedDay + "T12:00:00").toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" })}
+              </span>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setSelectedDay(null)}>
+                <X className="w-3.5 h-3.5" />
+              </Button>
+            </div>
+            <CardContent className="p-3 space-y-2">
+              {selectedDayExceptions.length === 0 ? (
+                <div className="text-center py-6 text-muted-foreground text-sm">אין הסתייגויות ביום זה</div>
+              ) : (
+                selectedDayExceptions.map(exc => (
+                  <div key={exc.id} className="flex items-center justify-between p-2.5 bg-destructive/5 border border-destructive/20 rounded-lg group">
+                    <div>
+                      <div className="font-semibold text-sm">{exc.employeeName}</div>
+                      <div className="text-xs text-muted-foreground">{exc.reason}</div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 hover:text-destructive transition-all"
+                      onClick={() => { if (confirm("מחק?")) deleteMut.mutate({ id: exc.id }); }}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                ))
+              )}
+              <Button
+                className="w-full mt-2 gap-2"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setShowAddForm(true);
+                  setForm(p => ({ ...p, date: selectedDay }));
+                }}
+              >
+                <Plus className="w-3.5 h-3.5" /> הוסף הסתייגות ליום זה
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      {/* Legend */}
+      <div className="flex gap-4 text-xs text-muted-foreground px-1">
+        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded bg-destructive/10 border border-destructive/20" />יש הסתייגות</div>
+        <div className="flex items-center gap-1.5">לחץ על יום לפרטים ומחיקה</div>
+      </div>
     </div>
   );
 }
