@@ -1,0 +1,22 @@
+packages:
+  "date-fns": "Date formatting and manipulation for the schedule"
+  "lucide-react": "Beautiful icons for the UI"
+  "framer-motion": "Smooth page transitions and micro-interactions"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility to merge tailwind classes without conflicts"
+  "react-hook-form": "Performant, flexible and extensible forms"
+  "@hookform/resolvers": "React Hook Form validation resolvers"
+  "zod": "TypeScript-first schema validation"
+  "@radix-ui/react-dialog": "Unstyled, accessible dialog component"
+  "@radix-ui/react-slot": "Slot component for merging props"
+  "@radix-ui/react-select": "Unstyled, accessible select component"
+  "@radix-ui/react-popover": "Unstyled, accessible popover component"
+
+images:
+  - path: "artifacts/hospital-shifts/public/images/medical-hero.png"
+    description: "Abstract, clean, modern medical background with soft light teal and blue gradients, subtle geometric shapes, depth of field, premium healthcare software feel"
+    aspect_ratio: "16:9"
+
+notes:
+  - "App is strictly RTL (Hebrew)"
+  - "Using generated TanStack Query hooks from @workspace/api-client-react"

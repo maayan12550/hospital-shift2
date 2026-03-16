@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "מערכת משמרות בית חולים"
+version = "1.0.0"
+id = "artifacts/hospital-shifts"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+localPort = 22820
+name = "web"
+paths = ["/"]
+
+[services.development]
+run = "pnpm --filter @workspace/hospital-shifts run dev"
+
+[services.env]
+PORT = "22820"
+BASE_PATH = "/"
+
+[services.production]
+build = ["pnpm", "--filter", "@workspace/hospital-shifts", "run", "build"]
+publicDir = "artifacts/hospital-shifts/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"

@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Hospital Shift Management API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: employees
+    description: Employee management
+  - name: shifts
+    description: Shift management
+  - name: exceptions
+    description: Exception diary management
+  - name: schedule
+    description: Schedule management
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,366 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /employees:
+    get:
+      operationId: listEmployees
+      tags: [employees]
+      summary: List all employees
+      responses:
+        "200":
+          description: List of employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+    post:
+      operationId: createEmployee
+      tags: [employees]
+      summary: Create a new employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEmployeeRequest"
+      responses:
+        "201":
+          description: Created employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+
+  /employees/{id}:
+    get:
+      operationId: getEmployee
+      tags: [employees]
+      summary: Get employee by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateEmployee
+      tags: [employees]
+      summary: Update employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEmployeeRequest"
+      responses:
+        "200":
+          description: Updated employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Employee"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteEmployee
+      tags: [employees]
+      summary: Delete employee
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /shifts:
+    get:
+      operationId: listShifts
+      tags: [shifts]
+      summary: List all shift types
+      responses:
+        "200":
+          description: List of shifts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Shift"
+    post:
+      operationId: createShift
+      tags: [shifts]
+      summary: Create a new shift type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateShiftRequest"
+      responses:
+        "201":
+          description: Created shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shift"
+
+  /shifts/{id}:
+    put:
+      operationId: updateShift
+      tags: [shifts]
+      summary: Update shift type
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateShiftRequest"
+      responses:
+        "200":
+          description: Updated shift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shift"
+    delete:
+      operationId: deleteShift
+      tags: [shifts]
+      summary: Delete shift type
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /exceptions:
+    get:
+      operationId: listExceptions
+      tags: [exceptions]
+      summary: List exception diary entries
+      parameters:
+        - name: employeeId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: List of exceptions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Exception"
+    post:
+      operationId: createException
+      tags: [exceptions]
+      summary: Create exception entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExceptionRequest"
+      responses:
+        "201":
+          description: Created exception
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exception"
+
+  /exceptions/{id}:
+    delete:
+      operationId: deleteException
+      tags: [exceptions]
+      summary: Delete exception entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /schedules:
+    get:
+      operationId: listSchedules
+      tags: [schedule]
+      summary: List schedules
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: List of schedules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScheduleEntry"
+    post:
+      operationId: createScheduleEntry
+      tags: [schedule]
+      summary: Manually create a schedule entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateScheduleEntryRequest"
+      responses:
+        "201":
+          description: Created schedule entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleEntry"
+
+  /schedules/{id}:
+    put:
+      operationId: updateScheduleEntry
+      tags: [schedule]
+      summary: Update a schedule entry (change assigned employee)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateScheduleEntryRequest"
+      responses:
+        "200":
+          description: Updated schedule entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleEntry"
+    delete:
+      operationId: deleteScheduleEntry
+      tags: [schedule]
+      summary: Delete schedule entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /schedules/auto-assign:
+    post:
+      operationId: autoAssignSchedule
+      tags: [schedule]
+      summary: Automatically assign employees to shifts for a date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutoAssignRequest"
+      responses:
+        "200":
+          description: Auto-assigned schedule entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScheduleEntry"
+
+  /shifts/{id}/eligible-employees:
+    get:
+      operationId: getEligibleEmployees
+      tags: [shifts]
+      summary: Get employees eligible for a shift on a given date
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Eligible employees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Employee"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +400,306 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Employee:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        departmentOnCall:
+          type: boolean
+          description: "כוננות מחלקה"
+        er1:
+          type: boolean
+          description: "מיון 1"
+        er2:
+          type: boolean
+          description: "מיון 2"
+        wardOnCall:
+          type: boolean
+          description: "תורן מחלקות"
+        geriatrics:
+          type: boolean
+          description: "תורן גריאטריה"
+        extraAttributes:
+          type: object
+          additionalProperties:
+            type: boolean
+          description: Additional custom attributes
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - departmentOnCall
+        - er1
+        - er2
+        - wardOnCall
+        - geriatrics
+        - extraAttributes
+        - createdAt
+
+    CreateEmployeeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        departmentOnCall:
+          type: boolean
+        er1:
+          type: boolean
+        er2:
+          type: boolean
+        wardOnCall:
+          type: boolean
+        geriatrics:
+          type: boolean
+        extraAttributes:
+          type: object
+          additionalProperties:
+            type: boolean
+      required:
+        - name
+        - departmentOnCall
+        - er1
+        - er2
+        - wardOnCall
+        - geriatrics
+
+    UpdateEmployeeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        departmentOnCall:
+          type: boolean
+        er1:
+          type: boolean
+        er2:
+          type: boolean
+        wardOnCall:
+          type: boolean
+        geriatrics:
+          type: boolean
+        extraAttributes:
+          type: object
+          additionalProperties:
+            type: boolean
+
+    Shift:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+          description: Shift category group
+        requiresDepartmentOnCall:
+          type: boolean
+        requiresEr1:
+          type: boolean
+        requiresEr2:
+          type: boolean
+        requiresWardOnCall:
+          type: boolean
+        requiresGeriatrics:
+          type: boolean
+        extraRequirements:
+          type: object
+          additionalProperties:
+            type: boolean
+          description: Additional custom requirements
+        maxAssignees:
+          type: integer
+          description: Maximum number of people per shift per day
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - category
+        - requiresDepartmentOnCall
+        - requiresEr1
+        - requiresEr2
+        - requiresWardOnCall
+        - requiresGeriatrics
+        - extraRequirements
+        - maxAssignees
+        - createdAt
+
+    CreateShiftRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        requiresDepartmentOnCall:
+          type: boolean
+        requiresEr1:
+          type: boolean
+        requiresEr2:
+          type: boolean
+        requiresWardOnCall:
+          type: boolean
+        requiresGeriatrics:
+          type: boolean
+        extraRequirements:
+          type: object
+          additionalProperties:
+            type: boolean
+        maxAssignees:
+          type: integer
+      required:
+        - name
+        - category
+        - requiresDepartmentOnCall
+        - requiresEr1
+        - requiresEr2
+        - requiresWardOnCall
+        - requiresGeriatrics
+        - maxAssignees
+
+    UpdateShiftRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        requiresDepartmentOnCall:
+          type: boolean
+        requiresEr1:
+          type: boolean
+        requiresEr2:
+          type: boolean
+        requiresWardOnCall:
+          type: boolean
+        requiresGeriatrics:
+          type: boolean
+        extraRequirements:
+          type: object
+          additionalProperties:
+            type: boolean
+        maxAssignees:
+          type: integer
+
+    Exception:
+      type: object
+      properties:
+        id:
+          type: integer
+        employeeId:
+          type: integer
+        employeeName:
+          type: string
+        date:
+          type: string
+          format: date
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - employeeId
+        - employeeName
+        - date
+        - reason
+        - createdAt
+
+    CreateExceptionRequest:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+        date:
+          type: string
+          format: date
+        reason:
+          type: string
+      required:
+        - employeeId
+        - date
+        - reason
+
+    ScheduleEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date
+        shiftId:
+          type: integer
+        shiftName:
+          type: string
+        shiftCategory:
+          type: string
+        employeeId:
+          type: integer
+          nullable: true
+        employeeName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - date
+        - shiftId
+        - shiftName
+        - shiftCategory
+        - createdAt
+
+    CreateScheduleEntryRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        shiftId:
+          type: integer
+        employeeId:
+          type: integer
+          nullable: true
+      required:
+        - date
+        - shiftId
+
+    UpdateScheduleEntryRequest:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+          nullable: true
+
+    AutoAssignRequest:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        shiftIds:
+          type: array
+          items:
+            type: integer
+          description: Which shifts to auto-assign (if empty, all shifts)
+      required:
+        - date
