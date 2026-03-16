@@ -71,7 +71,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </h2>
         </header>
 
-        <div className="flex-1 p-6 overflow-x-hidden relative">
+        <div className="flex-1 p-6 relative">
           <div className="absolute top-0 right-0 -z-10 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[80px] opacity-40 pointer-events-none" />
           <div className="max-w-7xl mx-auto">
             {children}
