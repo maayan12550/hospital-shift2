@@ -67,6 +67,7 @@ export default function StatsPage() {
 
   const dates = useMemo(() => getPeriodDates(period), [period]);
   const { data: employees = [] } = useListEmployees();
+  const safeEmployees = Array.isArray(employees) ? employees : [];
 
   const { data: stats, isLoading } = useGetStats({
     startDate: dates.startDate,
@@ -80,17 +81,22 @@ export default function StatsPage() {
   });
 
   const detail = empStats?.employeeDetail ?? null;
+  const safeStats = {
+    byDay: Array.isArray(stats?.byDay) ? stats.byDay : [],
+    byEmployee: Array.isArray(stats?.byEmployee) ? stats.byEmployee : [],
+    byShiftType: Array.isArray(stats?.byShiftType) ? stats.byShiftType : [],
+  };
 
   const dayOfWeekTotals = useMemo(() => {
     const totals = [0, 0, 0, 0, 0, 0, 0];
-    for (const day of stats?.byDay ?? []) {
-      totals[day.dayOfWeek] += day.totalShifts;
+    for (const day of safeStats.byDay) {
+      totals[day.dayOfWeek] = (totals[day.dayOfWeek] ?? 0) + (day.totalShifts ?? 0);
     }
     return totals;
-  }, [stats]);
+  }, [safeStats.byDay]);
 
-  const activeEmployees = stats?.byEmployee.filter(e => e.totalShifts > 0) ?? [];
-  const maxEmpShifts = Math.max(1, ...activeEmployees.map(e => e.totalShifts));
+  const activeEmployees = safeStats.byEmployee.filter(e => e?.totalShifts > 0);
+  const maxEmpShifts = Math.max(1, ...activeEmployees.map(e => e.totalShifts ?? 0));
 
   return (
     <div className="space-y-4">
@@ -149,7 +155,7 @@ export default function StatsPage() {
                         <SelectValue placeholder="בחר עובד לצפייה מפורטת" />
                       </SelectTrigger>
                       <SelectContent>
-                        {employees.map(e => (
+                        {safeEmployees.map(e => (
                           <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>
                         ))}
                       </SelectContent>
@@ -290,15 +296,15 @@ export default function StatsPage() {
                   <CardTitle className="text-lg flex items-center gap-2">
                     <CalendarDays className="w-5 h-5 text-primary" />
                     עומס יומי מפורט
-                    <Badge variant="secondary" className="mr-auto">{stats.byDay.length} ימים</Badge>
+                    <Badge variant="secondary" className="mr-auto">{safeStats.byDay.length} ימים</Badge>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
-                  {stats.byDay.length === 0 ? (
+                  {safeStats.byDay.length === 0 ? (
                     <p className="text-center text-muted-foreground py-8">אין נתונים</p>
                   ) : (
                     <div className="divide-y divide-border/30">
-                      {stats.byDay.map(day => {
+                      {safeStats.byDay.map(day => {
                         const dateLabel = new Date(day.date + "T12:00:00").toLocaleDateString("he-IL", {
                           weekday: "short", day: "numeric", month: "short"
                         });
@@ -359,13 +365,13 @@ export default function StatsPage() {
             <div className="grid gap-5 xl:grid-cols-2">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 xl:col-span-2">
                 {[
-                  { label: "סה״כ שיבוצים", value: stats.byEmployee.reduce((s, e) => s + e.totalShifts, 0) },
+                  { label: "סה״כ שיבוצים", value: safeStats.byEmployee.reduce((s, e) => s + e.totalShifts, 0) },
                   { label: "עובדים פעילים", value: activeEmployees.length },
-                  { label: "ימים עם שיבוצים", value: stats.byDay.length },
+                  { label: "ימים עם שיבוצים", value: safeStats.byDay.length },
                   {
                     label: "ממוצע לעובד",
                     value: activeEmployees.length > 0
-                      ? Math.round(stats.byEmployee.reduce((s, e) => s + e.totalShifts, 0) / activeEmployees.length)
+                      ? Math.round(safeStats.byEmployee.reduce((s, e) => s + e.totalShifts, 0) / activeEmployees.length)
                       : 0
                   },
                 ].map(stat => (
@@ -383,10 +389,10 @@ export default function StatsPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="p-5 space-y-2.5">
-                  {stats.byShiftType.filter(s => s.totalAssignments > 0).length === 0 ? (
+                  {safeStats.byShiftType.filter(s => s.totalAssignments > 0).length === 0 ? (
                     <p className="text-center text-muted-foreground py-4 text-sm">אין נתונים</p>
-                  ) : stats.byShiftType.filter(s => s.totalAssignments > 0).map(shift => {
-                    const max = Math.max(1, ...stats.byShiftType.map(s => s.totalAssignments));
+                  ) : safeStats.byShiftType.filter(s => s.totalAssignments > 0).map(shift => {
+                    const max = Math.max(1, ...safeStats.byShiftType.map(s => s.totalAssignments));
                     return (
                       <div key={shift.shiftId} className="flex items-center gap-2">
                         <span className="text-sm truncate flex-1">{shift.shiftName}</span>

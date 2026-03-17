@@ -201,9 +201,19 @@ export default function SchedulePage() {
   const { data: allEntries = [], isLoading: loadingSchedules } = useListSchedules({ date: undefined });
   const { data: shifts = [], isLoading: loadingShifts } = useListShifts();
 
+  const scheduleEntries = useMemo(
+    () => (Array.isArray(allEntries) ? allEntries : []),
+    [allEntries]
+  );
+
+  const availableShifts = useMemo(
+    () => (Array.isArray(shifts) ? shifts : []),
+    [shifts]
+  );
+
   const monthEntries = useMemo(
-    () => allEntries.filter(e => e.date >= startDate && e.date <= endDate),
-    [allEntries, startDate, endDate]
+    () => scheduleEntries.filter((e) => e.date >= startDate && e.date <= endDate),
+    [scheduleEntries, startDate, endDate]
   );
 
   const entryMap = useMemo(() => {
@@ -215,6 +225,8 @@ export default function SchedulePage() {
     }
     return map;
   }, [monthEntries]);
+
+  const filledTotal = monthEntries.filter((e) => e.employeeId).length;
 
   const days = useMemo(() => {
     const arr: Date[] = [];
@@ -249,7 +261,7 @@ export default function SchedulePage() {
       const dateStr = formatShortDate(day);
       const dayLabel = day.toLocaleDateString("he-IL", { weekday: "short", day: "numeric" });
       lines.push(`📅 ${dayLabel}`);
-      for (const shift of shifts) {
+      for (const shift of availableShifts) {
         const entries = entryMap[`${dateStr}__${shift.id}`] || [];
         const names = entries.filter(e => e.employeeId).map(e => e.employeeName).join(", ");
         if (names) lines.push(`  ${shift.name}: ${names}`);
@@ -269,8 +281,7 @@ export default function SchedulePage() {
   };
 
   const isLoading = loadingSchedules || loadingShifts;
-  const totalSlotsPerDay = shifts.reduce((s, sh) => s + sh.maxAssignees, 0);
-  const filledTotal = monthEntries.filter(e => e.employeeId).length;
+    const totalSlotsPerDay = availableShifts.reduce((s, sh) => s + sh.maxAssignees, 0);
   const totalSlots = totalSlotsPerDay * lastDay;
 
   return (
@@ -312,13 +323,13 @@ export default function SchedulePage() {
       ) : (
         <Card className="overflow-hidden">
           <div ref={tableRef} className="overflow-auto max-h-[calc(100vh-220px)]">
-            <table className="w-full border-collapse text-sm" style={{ minWidth: shifts.length * 110 + 90 }}>
+            <table className="w-full border-collapse text-sm" style={{ minWidth: availableShifts.length * 110 + 90 }}>
               <thead className="sticky top-0 z-20 bg-muted/90 backdrop-blur-sm">
                 <tr>
                   <th className="sticky right-0 z-30 bg-muted/95 px-3 py-3 text-right font-semibold border-b border-l border-border/50 min-w-[80px] shadow-[2px_0_4px_rgba(0,0,0,0.05)]">
                     יום
                   </th>
-                  {shifts.map(shift => (
+                  {availableShifts.map(shift => (
                     <th key={shift.id} className="px-2 py-2 font-semibold border-b border-l border-border/30 text-center whitespace-nowrap">
                       <div className="text-xs font-bold leading-tight">{shift.name}</div>
                       <div className="text-[10px] text-muted-foreground font-normal">{shift.maxAssignees} תקן</div>
@@ -353,7 +364,7 @@ export default function SchedulePage() {
                         </div>
                       </td>
 
-                      {shifts.map(shift => {
+                      {availableShifts.map(shift => {
                         const entries = entryMap[`${dateStr}__${shift.id}`] || [];
                         const assignedEntries = entries.filter(e => e.employeeId);
                         const isFull = assignedEntries.length >= shift.maxAssignees;

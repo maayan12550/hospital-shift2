@@ -73,3 +73,20 @@ artifacts-monorepo/
 - `pnpm --filter @workspace/db run push` — push DB schema changes
 - `pnpm --filter @workspace/scripts run seed` — seed initial shift data
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API client from OpenAPI spec
+
+## Windows setup notes
+
+- Install `pnpm` and Node 24.
+- If PowerShell rejects scripts, run:
+  - `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force`
+- Root script uses Node preinstall (no `sh`) and `cross-env` for `NODE_ENV`.
+- Set your database URL before starting the server:
+  - PowerShell:
+    - `$env:DATABASE_URL = "postgresql://neondb_owner:npg_0oYNq2kODnzJ@ep-delicate-field-amkv3e2t-pooler.c-5.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"`
+  - cmd:
+    - `set DATABASE_URL=postgresql://neondb_owner:npg_0oYNq2kODnzJ@ep-delicate-field-amkv3e2t-pooler.c-5.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`
+  - .env (recommended):
+    - `DATABASE_URL=postgresql://neondb_owner:npg_0oYNq2kODnzJ@ep-delicate-field-amkv3e2t-pooler.c-5.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`
+- Start apps:
+  - `pnpm --filter @workspace/api-server dev`
+  - `pnpm --filter @workspace/hospital-shifts dev`

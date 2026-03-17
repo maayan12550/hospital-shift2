@@ -62,6 +62,9 @@ export default function EmployeesPage() {
   const { data: employees = [], isLoading } = useListEmployees();
   const { data: attrDefs = [] } = useListAttributeDefinitions();
 
+  const availableEmployees = React.useMemo(() => Array.isArray(employees) ? employees : [], [employees]);
+  const availableAttrDefs = React.useMemo(() => Array.isArray(attrDefs) ? attrDefs : [], [attrDefs]);
+
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm());
@@ -114,7 +117,7 @@ export default function EmployeesPage() {
   const handleOpenEdit = (emp: any) => {
     setEditingId(emp.id);
     const extra: Record<string, boolean> = {};
-    for (const def of attrDefs) {
+    for (const def of availableAttrDefs) {
       extra[def.name] = !!(emp.extraAttributes ?? {})[def.name];
     }
     setForm({
@@ -178,8 +181,11 @@ export default function EmployeesPage() {
     if (confirm("האם למחוק תכונה זו?")) deleteAttrMut.mutate({ id });
   };
 
-  const allAttrKeys = attrDefs.map(d => d.name);
+  const allAttrKeys = availableAttrDefs.map(d => d.name);
   const isBusy = createMut.isPending || updateMut.isPending;
+
+  const availableEmployeeCount = availableEmployees.length;
+  const availableAttrDefCount = availableAttrDefs.length;
 
   const BoolIcon = ({ val }: { val: boolean }) =>
     val ? <CheckCircle2 className="w-5 h-5 text-primary mx-auto" /> : <XCircle className="w-5 h-5 text-muted-foreground/20 mx-auto" />;
@@ -189,7 +195,7 @@ export default function EmployeesPage() {
       <div className="flex justify-between items-center bg-card p-4 rounded-2xl border border-border/50 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold">רופאים וצוות</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">ניהול עובדים ותכונות · {employees.length} עובדים</p>
+          <p className="text-muted-foreground text-sm mt-0.5">ניהול עובדים ותכונות · {availableEmployeeCount} עובדים</p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -229,11 +235,11 @@ export default function EmployeesPage() {
               </div>
             </div>
 
-            {attrDefs.length > 0 && (
+            {availableAttrDefCount > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-muted-foreground">תכונות מותאמות אישית</p>
                 <div className="flex flex-col gap-2">
-                  {attrDefs.map(def => (
+                  {availableAttrDefs.map(def => (
                     <div key={def.id} className="flex items-center gap-2 bg-background border border-border rounded-lg px-3 py-2">
                       {editingAttrId === def.id ? (
                         <>
@@ -357,23 +363,23 @@ export default function EmployeesPage() {
                     {BUILTIN_ATTRS.map(a => (
                       <TableHead key={a.field} className="text-center text-xs whitespace-nowrap">{a.label}</TableHead>
                     ))}
-                    {attrDefs.map(d => (
+                    {availableAttrDefs.map(d => (
                       <TableHead key={d.id} className="text-center text-xs whitespace-nowrap">{d.name}</TableHead>
                     ))}
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {employees.length === 0 ? (
+                  {availableEmployees.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={2 + BUILTIN_ATTRS.length + attrDefs.length + 1} className="h-32 text-center text-muted-foreground">
+                      <TableCell colSpan={2 + BUILTIN_ATTRS.length + availableAttrDefCount + 1} className="h-32 text-center text-muted-foreground">
                         <div className="flex flex-col items-center gap-2">
                           <p>לא נמצאו עובדים במערכת</p>
                           <Button onClick={handleOpenAdd} variant="outline" size="sm">הוסף עובד ראשון</Button>
                         </div>
                       </TableCell>
                     </TableRow>
-                  ) : employees.map(emp => (
+                  ) : availableEmployees.map(emp => (
                     <TableRow key={emp.id} className={cn(editingId === emp.id && "bg-primary/5 ring-2 ring-inset ring-primary/20")}>
                       <TableCell className="font-semibold">{emp.name}</TableCell>
                       <TableCell className="text-muted-foreground text-sm">
@@ -386,7 +392,7 @@ export default function EmployeesPage() {
                       {BUILTIN_ATTRS.map(a => (
                         <TableCell key={a.field}><BoolIcon val={!!(emp as any)[a.field]} /></TableCell>
                       ))}
-                      {attrDefs.map(d => (
+                      {availableAttrDefs.map(d => (
                         <TableCell key={d.id} className="text-center">
                           <BoolIcon val={!!(emp.extraAttributes ?? {})[d.name]} />
                         </TableCell>

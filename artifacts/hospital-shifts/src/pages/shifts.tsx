@@ -56,6 +56,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 export default function ShiftsPage() {
   const queryClient = useQueryClient();
   const { data: shifts = [], isLoading } = useListShifts();
+  const availableShifts = React.useMemo(() => Array.isArray(shifts) ? shifts : [], [shifts]);
 
   const createMut = useCreateShift({
     mutation: {
@@ -132,12 +133,12 @@ export default function ShiftsPage() {
     setNewReqKey("");
   };
 
-  const allCategories = [...new Set([...CATEGORIES, ...shifts.map(s => s.category)])];
-  const groupedShifts = shifts.reduce((acc, s) => {
+  const allCategories = [...new Set([...CATEGORIES, ...availableShifts.map(s => s.category)])];
+  const groupedShifts = availableShifts.reduce((acc, s) => {
     if (!acc[s.category]) acc[s.category] = [];
     acc[s.category].push(s);
     return acc;
-  }, {} as Record<string, typeof shifts>);
+  }, {} as Record<string, typeof availableShifts>);
 
   const isBusy = createMut.isPending || updateMut.isPending;
 
@@ -147,7 +148,7 @@ export default function ShiftsPage() {
       <div className="flex justify-between items-center bg-card p-4 rounded-2xl border border-border/50 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2"><Layers className="w-5 h-5 text-primary" /> סוגי משמרות</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">הגדרת דרישות התפקיד לכל תורנות · {shifts.length} משמרות</p>
+          <p className="text-muted-foreground text-sm mt-0.5">הגדרת דרישות התפקיד לכל תורנות · {availableShifts.length} משמרות</p>
         </div>
         {!showForm && (
           <Button onClick={handleOpenAdd} className="gap-2">

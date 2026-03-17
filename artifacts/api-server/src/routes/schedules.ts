@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
+import type { Schedule, Shift, Employee } from "@workspace/db/schema";
 import { schedulesTable, shiftsTable, employeesTable, exceptionsTable } from "@workspace/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 
 const router = Router();
 
-async function enrichSchedule(schedules: Array<{ id: number; date: string; shiftId: number; employeeId: number | null; createdAt: Date }>) {
+async function enrichSchedule(schedules: Schedule[]) {
   const shiftIds = [...new Set(schedules.map(s => s.shiftId))];
   const employeeIds = [...new Set(schedules.map(s => s.employeeId).filter((id): id is number => id !== null))];
 
@@ -57,14 +58,11 @@ router.post("/auto-assign", async (req, res) => {
   // Always clear existing entries for this date before re-assigning
   await db.delete(schedulesTable).where(eq(schedulesTable.date, date));
 
-  let shifts;
-  if (shiftIds && shiftIds.length > 0) {
-    shifts = await db.select().from(shiftsTable).where(inArray(shiftsTable.id, shiftIds));
-  } else {
-    shifts = await db.select().from(shiftsTable);
-  }
+  const shifts: Shift[] = shiftIds && shiftIds.length > 0
+    ? await db.select().from(shiftsTable).where(inArray(shiftsTable.id, shiftIds))
+    : await db.select().from(shiftsTable);
 
-  const allEmployees = await db.select().from(employeesTable);
+  const allEmployees: Employee[] = await db.select().from(employeesTable);
 
   // Get employees with exceptions on this date
   const exceptions = await db.select({ employeeId: exceptionsTable.employeeId })

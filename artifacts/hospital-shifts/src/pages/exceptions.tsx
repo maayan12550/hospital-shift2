@@ -59,6 +59,9 @@ export default function ExceptionsPage() {
   });
   const { data: employees = [] } = useListEmployees();
 
+  const availableExceptions = useMemo(() => Array.isArray(exceptions) ? exceptions : [], [exceptions]);
+  const availableEmployees = useMemo(() => Array.isArray(employees) ? employees : [], [employees]);
+
   const createMut = useCreateException({
     mutation: {
       onSuccess: () => {
@@ -88,13 +91,13 @@ export default function ExceptionsPage() {
 
   // Build map: date → exceptions[]
   const excMap = useMemo(() => {
-    const map: Record<string, typeof exceptions> = {};
-    for (const exc of exceptions) {
+    const map: Record<string, typeof availableExceptions> = {};
+    for (const exc of availableExceptions) {
       if (!map[exc.date]) map[exc.date] = [];
       map[exc.date].push(exc);
     }
     return map;
-  }, [exceptions]);
+  }, [availableExceptions]);
 
   const calendarDays = getMonthDays(viewYear, viewMonth);
   const selectedDayExceptions = selectedDay ? (excMap[selectedDay] ?? []) : [];
@@ -114,7 +117,7 @@ export default function ExceptionsPage() {
             <CalendarX className="w-5 h-5 text-destructive" /> יומן הסתייגויות
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            {exceptions.length} הסתייגויות ב{HEBREW_MONTHS[viewMonth]}
+            {availableExceptions.length} הסתייגויות ב{HEBREW_MONTHS[viewMonth]}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -125,7 +128,7 @@ export default function ExceptionsPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">כל העובדים</SelectItem>
-              {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
+              {availableEmployees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Button onClick={() => setShowAddForm(v => !v)} className="gap-2" variant={showAddForm ? "secondary" : "default"}>
@@ -146,7 +149,7 @@ export default function ExceptionsPage() {
                 <Select value={form.employeeId} onValueChange={v => setForm({ ...form, employeeId: v })}>
                   <SelectTrigger><SelectValue placeholder="בחר עובד" /></SelectTrigger>
                   <SelectContent>
-                    {employees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
+                    {availableEmployees.map(e => <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
