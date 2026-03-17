@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./attributeDefinition";
 export * from "./autoAssignRequest";
+export * from "./createAttributeDefinitionBody";
 export * from "./createEmployeeRequest";
 export * from "./createEmployeeRequestExtraAttributes";
 export * from "./createExceptionRequest";
@@ -27,9 +29,14 @@ export * from "./shift";
 export * from "./shiftExtraRequirements";
 export * from "./statsResponse";
 export * from "./statsResponseByDayItem";
+export * from "./statsResponseByDayItemEmployeesItem";
 export * from "./statsResponseByEmployeeItem";
 export * from "./statsResponseByEmployeeItemByShiftType";
 export * from "./statsResponseByShiftTypeItem";
+export * from "./statsResponseEmployeeDetail";
+export * from "./statsResponseEmployeeDetailByShiftType";
+export * from "./statsResponseEmployeeDetailShiftsItem";
+export * from "./updateAttributeDefinitionBody";
 export * from "./updateEmployeeRequest";
 export * from "./updateEmployeeRequestExtraAttributes";
 export * from "./updateScheduleEntryRequest";

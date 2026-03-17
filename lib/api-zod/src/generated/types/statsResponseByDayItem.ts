@@ -5,10 +5,11 @@
  * Hospital Shift Management API
  * OpenAPI spec version: 0.1.0
  */
+import type { StatsResponseByDayItemEmployeesItem } from "./statsResponseByDayItemEmployeesItem";
 
 export type StatsResponseByDayItem = {
   date: string;
-  topEmployee?: string | null;
-  topEmployeeShifts: number;
+  dayOfWeek: number;
   totalShifts: number;
+  employees: StatsResponseByDayItemEmployeesItem[];
 };

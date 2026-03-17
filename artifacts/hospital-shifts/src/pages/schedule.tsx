@@ -12,11 +12,11 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { cn, formatShortDate } from "../lib/utils";
 import {
-  ChevronLeft, ChevronRight, Zap, UserPlus, AlertTriangle, X, Send, Calendar, Loader2,
+  ChevronLeft, ChevronRight, Zap, UserPlus, AlertTriangle, X, Copy, Check,
+  Calendar, Loader2, Share2,
 } from "lucide-react";
 import {
   Button, Card, Badge,
-  Dialog, DialogContent, DialogHeader, DialogTitle,
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "../components/ui";
 
@@ -27,7 +27,9 @@ const HEBREW_MONTHS = [
 
 const HEBREW_DAYS_SHORT = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
 
-function CellAssignDialog({
+type CellPanel = { open: false } | { open: true; shift: any; date: string; entries: any[] };
+
+function SidePanel({
   shift, date, entries, onClose,
 }: {
   shift: any; date: string; entries: any[]; onClose: () => void;
@@ -59,33 +61,47 @@ function CellAssignDialog({
     } else {
       createMut.mutate({ data: { date, shiftId: shift.id, employeeId: empId } });
     }
-    onClose();
+    setSelectedEmpId("");
   };
 
   const handleRemove = (entryId: number) => {
     deleteMut.mutate({ id: entryId });
-    onClose();
   };
 
+  const assignedEntries = entries.filter(e => e.employeeId);
+  const canAddMore = assignedEntries.length < shift.maxAssignees;
+
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{shift.name}</DialogTitle>
-        <p className="text-sm text-muted-foreground">{dateLabel}</p>
-      </DialogHeader>
-      <div className="py-3 space-y-4">
-        {entries.filter(e => e.employeeId).length > 0 && (
+    <div className="flex flex-col h-full">
+      <div className="p-5 border-b border-border/50 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-primary">{shift.name}</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">{dateLabel}</p>
+          <Badge variant="outline" className="mt-1.5 text-xs">{shift.category} · עד {shift.maxAssignees} משבצות</Badge>
+        </div>
+        <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 flex-shrink-0 mt-0.5">
+          <X className="w-4 h-4" />
+        </Button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        {assignedEntries.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">שיבוצים קיימים</p>
-            {entries.filter(e => e.employeeId).map(e => (
-              <div key={e.id} className="flex items-center justify-between p-2.5 bg-muted/30 rounded-lg">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">שיבוצים קיימים ({assignedEntries.length}/{shift.maxAssignees})</p>
+            {assignedEntries.map(e => (
+              <div key={e.id} className="flex items-center justify-between p-3 bg-primary/5 rounded-xl border border-primary/15">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-primary/15 flex items-center justify-center text-primary font-bold text-xs">
                     {e.employeeName?.substring(0, 2)}
                   </div>
-                  <span className="text-sm font-medium">{e.employeeName}</span>
+                  <span className="text-sm font-semibold">{e.employeeName}</span>
                 </div>
-                <Button variant="ghost" size="icon" className="h-7 w-7 hover:text-destructive" onClick={() => handleRemove(e.id)}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 hover:text-destructive hover:bg-destructive/10"
+                  onClick={() => handleRemove(e.id)}
+                >
                   <X className="w-3.5 h-3.5" />
                 </Button>
               </div>
@@ -93,21 +109,21 @@ function CellAssignDialog({
           </div>
         )}
 
-        {entries.filter(e => e.employeeId).length < shift.maxAssignees && (
-          <div className="space-y-2">
+        {canAddMore && (
+          <div className="space-y-3">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">הוסף עובד</p>
             {isLoading ? (
-              <div className="flex items-center gap-2 text-muted-foreground text-sm p-2">
-                <Loader2 className="w-4 h-4 animate-spin" /> טוען עובדים...
+              <div className="flex items-center gap-2 text-muted-foreground text-sm p-3">
+                <Loader2 className="w-4 h-4 animate-spin" /> טוען עובדים פנויים...
               </div>
             ) : eligible.length === 0 ? (
-              <div className="flex items-center gap-2 p-3 bg-destructive/10 text-destructive rounded-lg text-sm">
-                <AlertTriangle className="w-4 h-4" /> אין עובדים פנויים
+              <div className="flex items-center gap-2 p-3 bg-destructive/10 text-destructive rounded-xl text-sm">
+                <AlertTriangle className="w-4 h-4" /> אין עובדים פנויים לשיבוץ
               </div>
             ) : (
               <div className="flex gap-2">
                 <Select value={selectedEmpId} onValueChange={setSelectedEmpId}>
-                  <SelectTrigger className="flex-1"><SelectValue placeholder="בחר עובד" /></SelectTrigger>
+                  <SelectTrigger className="flex-1"><SelectValue placeholder="בחר עובד לשיבוץ" /></SelectTrigger>
                   <SelectContent>
                     {eligible.map(e => (
                       <SelectItem key={e.id} value={e.id.toString()}>{e.name}</SelectItem>
@@ -119,11 +135,51 @@ function CellAssignDialog({
             )}
           </div>
         )}
+
+        {assignedEntries.length === 0 && !canAddMore && (
+          <div className="text-center py-8 text-muted-foreground text-sm">
+            <UserPlus className="w-8 h-8 mx-auto mb-2 opacity-30" />
+            אין שיבוצים
+          </div>
+        )}
       </div>
-      <div className="flex justify-end pt-2 border-t border-border/40">
-        <Button variant="ghost" onClick={onClose}>סגור</Button>
+    </div>
+  );
+}
+
+function ShareModal({ text, onClose }: { text: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative bg-background rounded-2xl shadow-2xl border border-border/50 w-full max-w-lg flex flex-col max-h-[80vh]">
+        <div className="flex items-center justify-between p-5 border-b border-border/40">
+          <h2 className="text-lg font-bold flex items-center gap-2"><Share2 className="w-5 h-5 text-primary" /> שיתוף לוח משמרות</h2>
+          <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+            <X className="w-4 h-4" />
+          </Button>
+        </div>
+        <div className="flex-1 overflow-auto p-5">
+          <textarea
+            readOnly
+            value={text}
+            className="w-full h-64 text-xs font-mono bg-muted/30 rounded-lg border border-border p-3 resize-none outline-none"
+            dir="rtl"
+          />
+        </div>
+        <div className="p-5 border-t border-border/40 flex justify-end gap-3">
+          <Button variant="ghost" onClick={onClose}>סגור</Button>
+          <Button onClick={handleCopy} className="gap-2">
+            {copied ? <><Check className="w-4 h-4" /> הועתק!</> : <><Copy className="w-4 h-4" /> העתק ללוח</>}
+          </Button>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -131,8 +187,9 @@ export default function SchedulePage() {
   const today = new Date();
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
-  const [cellDialog, setCellDialog] = useState<{ open: boolean; shift?: any; date?: string; entries?: any[] }>({ open: false });
+  const [cellPanel, setCellPanel] = useState<CellPanel>({ open: false });
   const [autoAssignProgress, setAutoAssignProgress] = useState<{ running: boolean; done: number; total: number }>({ running: false, done: 0, total: 0 });
+  const [shareText, setShareText] = useState<string | null>(null);
   const tableRef = useRef<HTMLDivElement>(null);
 
   const queryClient = useQueryClient();
@@ -149,7 +206,6 @@ export default function SchedulePage() {
     [allEntries, startDate, endDate]
   );
 
-  // Build lookup: date + shiftId → entries[]
   const entryMap = useMemo(() => {
     const map: Record<string, any[]> = {};
     for (const e of monthEntries) {
@@ -186,9 +242,9 @@ export default function SchedulePage() {
     queryClient.invalidateQueries({ queryKey: getListSchedulesQueryKey() });
   };
 
-  const handleSendMonthEmail = () => {
-    const subject = `לוח משמרות - ${HEBREW_MONTHS[viewMonth]} ${viewYear}`;
-    const lines = [subject, ""];
+  const handleShowShare = () => {
+    const title = `לוח משמרות - ${HEBREW_MONTHS[viewMonth]} ${viewYear}`;
+    const lines: string[] = [title, ""];
     for (const day of days) {
       const dateStr = formatShortDate(day);
       const dayLabel = day.toLocaleDateString("he-IL", { weekday: "short", day: "numeric" });
@@ -196,26 +252,29 @@ export default function SchedulePage() {
       for (const shift of shifts) {
         const entries = entryMap[`${dateStr}__${shift.id}`] || [];
         const names = entries.filter(e => e.employeeId).map(e => e.employeeName).join(", ");
-        lines.push(`  ${shift.name}: ${names || "—"}`);
+        if (names) lines.push(`  ${shift.name}: ${names}`);
       }
       lines.push("");
     }
-    window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`, "_blank");
+    setShareText(lines.join("\n"));
   };
 
-  const prevMonth = () => { if (viewMonth === 0) { setViewYear(y => y - 1); setViewMonth(11); } else setViewMonth(m => m - 1); };
-  const nextMonth = () => { if (viewMonth === 11) { setViewYear(y => y + 1); setViewMonth(0); } else setViewMonth(m => m + 1); };
+  const prevMonth = () => {
+    if (viewMonth === 0) { setViewYear(y => y - 1); setViewMonth(11); }
+    else setViewMonth(m => m - 1);
+  };
+  const nextMonth = () => {
+    if (viewMonth === 11) { setViewYear(y => y + 1); setViewMonth(0); }
+    else setViewMonth(m => m + 1);
+  };
 
   const isLoading = loadingSchedules || loadingShifts;
-
-  // Count filled vs total per day for summary
   const totalSlotsPerDay = shifts.reduce((s, sh) => s + sh.maxAssignees, 0);
   const filledTotal = monthEntries.filter(e => e.employeeId).length;
   const totalSlots = totalSlotsPerDay * lastDay;
 
   return (
     <div className="space-y-4">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-center gap-3 bg-card p-4 rounded-2xl shadow-sm border border-border/50">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" onClick={nextMonth} className="rounded-xl"><ChevronRight className="w-5 h-5" /></Button>
@@ -237,8 +296,8 @@ export default function SchedulePage() {
               <><Zap className="w-4 h-4" fill="currentColor" /> שיבוץ אוטומטי לחודש</>
             )}
           </Button>
-          <Button variant="outline" onClick={handleSendMonthEmail} className="gap-2">
-            <Send className="w-4 h-4" /> שלח בדוא״ל
+          <Button variant="outline" onClick={handleShowShare} className="gap-2">
+            <Share2 className="w-4 h-4" /> שתף לוח
           </Button>
           <Button variant="ghost" onClick={() => { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); }} className="gap-2">
             <Calendar className="w-4 h-4" /> היום
@@ -246,7 +305,6 @@ export default function SchedulePage() {
         </div>
       </div>
 
-      {/* Grid */}
       {isLoading ? (
         <div className="h-64 flex items-center justify-center">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -257,7 +315,6 @@ export default function SchedulePage() {
             <table className="w-full border-collapse text-sm" style={{ minWidth: shifts.length * 110 + 90 }}>
               <thead className="sticky top-0 z-20 bg-muted/90 backdrop-blur-sm">
                 <tr>
-                  {/* Day header */}
                   <th className="sticky right-0 z-30 bg-muted/95 px-3 py-3 text-right font-semibold border-b border-l border-border/50 min-w-[80px] shadow-[2px_0_4px_rgba(0,0,0,0.05)]">
                     יום
                   </th>
@@ -270,32 +327,27 @@ export default function SchedulePage() {
                 </tr>
               </thead>
               <tbody>
-                {days.map((day, idx) => {
+                {days.map((day) => {
                   const dateStr = formatShortDate(day);
                   const isToday = dateStr === formatShortDate(today);
                   const dayOfWeek = day.getDay();
-                  const isFriday = dayOfWeek === 5;
-                  const isSaturday = dayOfWeek === 6;
-                  const isWeekend = isFriday || isSaturday;
+                  const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
+                  const isPanelOpen = cellPanel.open && cellPanel.date === dateStr;
 
                   return (
                     <tr
                       key={dateStr}
                       className={cn(
-                        "border-b border-border/20 group hover:bg-primary/3 transition-colors",
+                        "border-b border-border/20 transition-colors",
                         isToday && "bg-primary/5",
                         isWeekend && "bg-amber-50/30 dark:bg-amber-900/5"
                       )}
                     >
-                      {/* Day label - sticky */}
                       <td className={cn(
                         "sticky right-0 z-10 px-3 py-2 border-l border-border/30 shadow-[2px_0_4px_rgba(0,0,0,0.04)]",
                         isToday ? "bg-primary/10" : isWeekend ? "bg-amber-50/50 dark:bg-amber-900/10" : "bg-background"
                       )}>
-                        <div className={cn(
-                          "flex items-center gap-1.5",
-                          isToday && "font-bold text-primary"
-                        )}>
+                        <div className={cn("flex items-center gap-1.5", isToday && "font-bold text-primary")}>
                           <span className="text-sm font-semibold">{day.getDate()}</span>
                           <span className="text-[10px] text-muted-foreground">{HEBREW_DAYS_SHORT[dayOfWeek]}</span>
                         </div>
@@ -306,12 +358,22 @@ export default function SchedulePage() {
                         const assignedEntries = entries.filter(e => e.employeeId);
                         const isFull = assignedEntries.length >= shift.maxAssignees;
                         const isEmpty = assignedEntries.length === 0;
+                        const isActive = isPanelOpen && cellPanel.open && cellPanel.shift?.id === shift.id;
 
                         return (
                           <td
                             key={shift.id}
-                            className="px-1.5 py-1 border-l border-border/20 min-w-[100px] cursor-pointer hover:bg-primary/8 transition-colors"
-                            onClick={() => setCellDialog({ open: true, shift, date: dateStr, entries })}
+                            className={cn(
+                              "px-1.5 py-1 border-l border-border/20 min-w-[100px] cursor-pointer hover:bg-primary/8 transition-colors",
+                              isActive && "bg-primary/10 ring-2 ring-inset ring-primary/30"
+                            )}
+                            onClick={() => {
+                              if (isActive) {
+                                setCellPanel({ open: false });
+                              } else {
+                                setCellPanel({ open: true, shift, date: dateStr, entries });
+                              }
+                            }}
                           >
                             {isEmpty ? (
                               <div className="flex items-center justify-center h-8 text-muted-foreground/30 hover:text-muted-foreground/60 transition-colors">
@@ -348,7 +410,6 @@ export default function SchedulePage() {
         </Card>
       )}
 
-      {/* Legend */}
       <div className="flex gap-4 text-xs text-muted-foreground px-1 flex-wrap">
         <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-500" />מאויש מלא</div>
         <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-amber-400" />מאויש חלקי</div>
@@ -356,19 +417,23 @@ export default function SchedulePage() {
         <div className="flex items-center gap-1.5 mr-auto"><div className="w-3 h-2 rounded bg-amber-50 border border-amber-200" />סוף שבוע</div>
       </div>
 
-      {/* Cell dialog */}
-      <Dialog open={cellDialog.open} onOpenChange={open => !open && setCellDialog({ open: false })}>
-        <DialogContent className="max-w-md">
-          {cellDialog.shift && cellDialog.date && (
-            <CellAssignDialog
-              shift={cellDialog.shift}
-              date={cellDialog.date}
-              entries={cellDialog.entries ?? []}
-              onClose={() => setCellDialog({ open: false })}
+      {cellPanel.open && (
+        <div className="fixed inset-0 z-50 flex justify-start" dir="rtl">
+          <div className="absolute inset-0 bg-black/20" onClick={() => setCellPanel({ open: false })} />
+          <div className="relative w-96 max-w-[90vw] bg-background shadow-2xl h-full flex flex-col border-l border-border/50">
+            <SidePanel
+              shift={cellPanel.shift}
+              date={cellPanel.date}
+              entries={cellPanel.entries}
+              onClose={() => setCellPanel({ open: false })}
             />
-          )}
-        </DialogContent>
-      </Dialog>
+          </div>
+        </div>
+      )}
+
+      {shareText !== null && (
+        <ShareModal text={shareText} onClose={() => setShareText(null)} />
+      )}
     </div>
   );
 }

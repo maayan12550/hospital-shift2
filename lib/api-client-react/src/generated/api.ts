@@ -17,7 +17,9 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AttributeDefinition,
   AutoAssignRequest,
+  CreateAttributeDefinitionBody,
   CreateEmployeeRequest,
   CreateExceptionRequest,
   CreateScheduleEntryRequest,
@@ -33,6 +35,7 @@ import type {
   ScheduleEntry,
   Shift,
   StatsResponse,
+  UpdateAttributeDefinitionBody,
   UpdateEmployeeRequest,
   UpdateScheduleEntryRequest,
   UpdateShiftRequest,
@@ -1667,6 +1670,341 @@ export function useGetStats<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary List all attribute definitions
+ */
+export const getListAttributeDefinitionsUrl = () => {
+  return `/api/attribute-definitions`;
+};
+
+export const listAttributeDefinitions = async (
+  options?: RequestInit,
+): Promise<AttributeDefinition[]> => {
+  return customFetch<AttributeDefinition[]>(getListAttributeDefinitionsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAttributeDefinitionsQueryKey = () => {
+  return [`/api/attribute-definitions`] as const;
+};
+
+export const getListAttributeDefinitionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAttributeDefinitions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAttributeDefinitions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListAttributeDefinitionsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listAttributeDefinitions>>
+  > = ({ signal }) => listAttributeDefinitions({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAttributeDefinitions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAttributeDefinitionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAttributeDefinitions>>
+>;
+export type ListAttributeDefinitionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all attribute definitions
+ */
+
+export function useListAttributeDefinitions<
+  TData = Awaited<ReturnType<typeof listAttributeDefinitions>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAttributeDefinitions>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAttributeDefinitionsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Create a new attribute definition
+ */
+export const getCreateAttributeDefinitionUrl = () => {
+  return `/api/attribute-definitions`;
+};
+
+export const createAttributeDefinition = async (
+  createAttributeDefinitionBody: CreateAttributeDefinitionBody,
+  options?: RequestInit,
+): Promise<AttributeDefinition> => {
+  return customFetch<AttributeDefinition>(getCreateAttributeDefinitionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createAttributeDefinitionBody),
+  });
+};
+
+export const getCreateAttributeDefinitionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAttributeDefinition>>,
+    TError,
+    { data: BodyType<CreateAttributeDefinitionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createAttributeDefinition>>,
+  TError,
+  { data: BodyType<CreateAttributeDefinitionBody> },
+  TContext
+> => {
+  const mutationKey = ["createAttributeDefinition"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createAttributeDefinition>>,
+    { data: BodyType<CreateAttributeDefinitionBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createAttributeDefinition(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateAttributeDefinitionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createAttributeDefinition>>
+>;
+export type CreateAttributeDefinitionMutationBody =
+  BodyType<CreateAttributeDefinitionBody>;
+export type CreateAttributeDefinitionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Create a new attribute definition
+ */
+export const useCreateAttributeDefinition = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createAttributeDefinition>>,
+    TError,
+    { data: BodyType<CreateAttributeDefinitionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createAttributeDefinition>>,
+  TError,
+  { data: BodyType<CreateAttributeDefinitionBody> },
+  TContext
+> => {
+  return useMutation(getCreateAttributeDefinitionMutationOptions(options));
+};
+
+/**
+ * @summary Delete attribute definition
+ */
+export const getDeleteAttributeDefinitionUrl = (id: number) => {
+  return `/api/attribute-definitions/${id}`;
+};
+
+export const deleteAttributeDefinition = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteAttributeDefinitionUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteAttributeDefinitionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAttributeDefinition>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAttributeDefinition>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteAttributeDefinition"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAttributeDefinition>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteAttributeDefinition(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteAttributeDefinitionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAttributeDefinition>>
+>;
+
+export type DeleteAttributeDefinitionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Delete attribute definition
+ */
+export const useDeleteAttributeDefinition = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAttributeDefinition>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAttributeDefinition>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteAttributeDefinitionMutationOptions(options));
+};
+
+/**
+ * @summary Rename attribute definition
+ */
+export const getUpdateAttributeDefinitionUrl = (id: number) => {
+  return `/api/attribute-definitions/${id}`;
+};
+
+export const updateAttributeDefinition = async (
+  id: number,
+  updateAttributeDefinitionBody: UpdateAttributeDefinitionBody,
+  options?: RequestInit,
+): Promise<AttributeDefinition> => {
+  return customFetch<AttributeDefinition>(getUpdateAttributeDefinitionUrl(id), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateAttributeDefinitionBody),
+  });
+};
+
+export const getUpdateAttributeDefinitionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAttributeDefinition>>,
+    TError,
+    { id: number; data: BodyType<UpdateAttributeDefinitionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateAttributeDefinition>>,
+  TError,
+  { id: number; data: BodyType<UpdateAttributeDefinitionBody> },
+  TContext
+> => {
+  const mutationKey = ["updateAttributeDefinition"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateAttributeDefinition>>,
+    { id: number; data: BodyType<UpdateAttributeDefinitionBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateAttributeDefinition(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateAttributeDefinitionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateAttributeDefinition>>
+>;
+export type UpdateAttributeDefinitionMutationBody =
+  BodyType<UpdateAttributeDefinitionBody>;
+export type UpdateAttributeDefinitionMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Rename attribute definition
+ */
+export const useUpdateAttributeDefinition = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateAttributeDefinition>>,
+    TError,
+    { id: number; data: BodyType<UpdateAttributeDefinitionBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateAttributeDefinition>>,
+  TError,
+  { id: number; data: BodyType<UpdateAttributeDefinitionBody> },
+  TContext
+> => {
+  return useMutation(getUpdateAttributeDefinitionMutationOptions(options));
+};
 
 /**
  * @summary Get employees eligible for a shift on a given date

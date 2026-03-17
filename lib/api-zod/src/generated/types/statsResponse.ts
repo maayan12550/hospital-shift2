@@ -8,9 +8,11 @@
 import type { StatsResponseByDayItem } from "./statsResponseByDayItem";
 import type { StatsResponseByEmployeeItem } from "./statsResponseByEmployeeItem";
 import type { StatsResponseByShiftTypeItem } from "./statsResponseByShiftTypeItem";
+import type { StatsResponseEmployeeDetail } from "./statsResponseEmployeeDetail";
 
 export interface StatsResponse {
   byEmployee: StatsResponseByEmployeeItem[];
   byShiftType: StatsResponseByShiftTypeItem[];
   byDay: StatsResponseByDayItem[];
+  employeeDetail?: StatsResponseEmployeeDetail;
 }

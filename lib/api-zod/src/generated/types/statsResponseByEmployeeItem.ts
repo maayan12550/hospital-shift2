@@ -12,4 +12,5 @@ export type StatsResponseByEmployeeItem = {
   employeeName: string;
   totalShifts: number;
   byShiftType: StatsResponseByEmployeeItemByShiftType;
+  byDayOfWeek: number[];
 };

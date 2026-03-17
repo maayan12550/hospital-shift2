@@ -9,4 +9,5 @@
 export type GetStatsParams = {
   startDate: Date;
   endDate: Date;
+  employeeId?: number;
 };

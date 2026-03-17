@@ -381,6 +381,11 @@ paths:
           schema:
             type: string
             format: date
+        - name: employeeId
+          in: query
+          required: false
+          schema:
+            type: integer
       responses:
         "200":
           description: Statistics
@@ -388,6 +393,84 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StatsResponse"
+
+  /attribute-definitions:
+    get:
+      operationId: listAttributeDefinitions
+      tags: [employees]
+      summary: List all attribute definitions
+      responses:
+        "200":
+          description: List of attribute definitions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttributeDefinition"
+    post:
+      operationId: createAttributeDefinition
+      tags: [employees]
+      summary: Create a new attribute definition
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+              required: [name]
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeDefinition"
+
+  /attribute-definitions/{id}:
+    delete:
+      operationId: deleteAttributeDefinition
+      tags: [employees]
+      summary: Delete attribute definition
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+    put:
+      operationId: updateAttributeDefinition
+      tags: [employees]
+      summary: Rename attribute definition
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+              required: [name]
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributeDefinition"
 
   /shifts/{id}/eligible-employees:
     get:
@@ -434,6 +517,18 @@ components:
       required:
         - error
 
+    AttributeDefinition:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, createdAt]
+
     StatsResponse:
       type: object
       properties:
@@ -452,7 +547,11 @@ components:
                 type: object
                 additionalProperties:
                   type: integer
-            required: [employeeId, employeeName, totalShifts, byShiftType]
+              byDayOfWeek:
+                type: array
+                items:
+                  type: integer
+            required: [employeeId, employeeName, totalShifts, byShiftType, byDayOfWeek]
         byShiftType:
           type: array
           items:
@@ -474,14 +573,60 @@ components:
             properties:
               date:
                 type: string
-              topEmployee:
-                type: string
-                nullable: true
-              topEmployeeShifts:
+              dayOfWeek:
                 type: integer
               totalShifts:
                 type: integer
-            required: [date, totalShifts, topEmployeeShifts]
+              employees:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    employeeId:
+                      type: integer
+                    employeeName:
+                      type: string
+                    shiftCount:
+                      type: integer
+                    shiftNames:
+                      type: array
+                      items:
+                        type: string
+                  required: [employeeId, employeeName, shiftCount, shiftNames]
+            required: [date, dayOfWeek, totalShifts, employees]
+        employeeDetail:
+          nullable: true
+          type: object
+          properties:
+            employeeId:
+              type: integer
+            employeeName:
+              type: string
+            totalShifts:
+              type: integer
+            byShiftType:
+              type: object
+              additionalProperties:
+                type: integer
+            byDayOfWeek:
+              type: array
+              items:
+                type: integer
+            shifts:
+              type: array
+              items:
+                type: object
+                properties:
+                  date:
+                    type: string
+                  dayOfWeek:
+                    type: integer
+                  shiftName:
+                    type: string
+                  shiftCategory:
+                    type: string
+                required: [date, dayOfWeek, shiftName, shiftCategory]
+          required: [employeeId, employeeName, totalShifts, byShiftType, byDayOfWeek, shifts]
       required: [byEmployee, byShiftType, byDay]
 
     Employee:

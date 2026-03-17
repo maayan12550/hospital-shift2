@@ -13,6 +13,12 @@ export interface ErrorResponse {
   error: string;
 }
 
+export interface AttributeDefinition {
+  id: number;
+  name: string;
+  createdAt: string;
+}
+
 export type StatsResponseByEmployeeItemByShiftType = { [key: string]: number };
 
 export type StatsResponseByEmployeeItem = {
@@ -20,6 +26,7 @@ export type StatsResponseByEmployeeItem = {
   employeeName: string;
   totalShifts: number;
   byShiftType: StatsResponseByEmployeeItemByShiftType;
+  byDayOfWeek: number[];
 };
 
 export type StatsResponseByShiftTypeItem = {
@@ -29,17 +36,43 @@ export type StatsResponseByShiftTypeItem = {
   totalAssignments: number;
 };
 
+export type StatsResponseByDayItemEmployeesItem = {
+  employeeId: number;
+  employeeName: string;
+  shiftCount: number;
+  shiftNames: string[];
+};
+
 export type StatsResponseByDayItem = {
   date: string;
-  topEmployee?: string | null;
-  topEmployeeShifts: number;
+  dayOfWeek: number;
   totalShifts: number;
+  employees: StatsResponseByDayItemEmployeesItem[];
 };
+
+export type StatsResponseEmployeeDetailByShiftType = { [key: string]: number };
+
+export type StatsResponseEmployeeDetailShiftsItem = {
+  date: string;
+  dayOfWeek: number;
+  shiftName: string;
+  shiftCategory: string;
+};
+
+export type StatsResponseEmployeeDetail = {
+  employeeId: number;
+  employeeName: string;
+  totalShifts: number;
+  byShiftType: StatsResponseEmployeeDetailByShiftType;
+  byDayOfWeek: number[];
+  shifts: StatsResponseEmployeeDetailShiftsItem[];
+} | null;
 
 export interface StatsResponse {
   byEmployee: StatsResponseByEmployeeItem[];
   byShiftType: StatsResponseByShiftTypeItem[];
   byDay: StatsResponseByDayItem[];
+  employeeDetail?: StatsResponseEmployeeDetail;
 }
 
 /**
@@ -197,6 +230,15 @@ export type ListSchedulesParams = {
 export type GetStatsParams = {
   startDate: string;
   endDate: string;
+  employeeId?: number;
+};
+
+export type CreateAttributeDefinitionBody = {
+  name: string;
+};
+
+export type UpdateAttributeDefinitionBody = {
+  name: string;
 };
 
 export type GetEligibleEmployeesParams = {

@@ -313,6 +313,7 @@ export const AutoAssignScheduleResponse = zod.array(
 export const GetStatsQueryParams = zod.object({
   startDate: zod.date(),
   endDate: zod.date(),
+  employeeId: zod.coerce.number().optional(),
 });
 
 export const GetStatsResponse = zod.object({
@@ -322,6 +323,7 @@ export const GetStatsResponse = zod.object({
       employeeName: zod.string(),
       totalShifts: zod.number(),
       byShiftType: zod.record(zod.string(), zod.number()),
+      byDayOfWeek: zod.array(zod.number()),
     }),
   ),
   byShiftType: zod.array(
@@ -335,11 +337,78 @@ export const GetStatsResponse = zod.object({
   byDay: zod.array(
     zod.object({
       date: zod.string(),
-      topEmployee: zod.string().nullish(),
-      topEmployeeShifts: zod.number(),
+      dayOfWeek: zod.number(),
       totalShifts: zod.number(),
+      employees: zod.array(
+        zod.object({
+          employeeId: zod.number(),
+          employeeName: zod.string(),
+          shiftCount: zod.number(),
+          shiftNames: zod.array(zod.string()),
+        }),
+      ),
     }),
   ),
+  employeeDetail: zod
+    .object({
+      employeeId: zod.number(),
+      employeeName: zod.string(),
+      totalShifts: zod.number(),
+      byShiftType: zod.record(zod.string(), zod.number()),
+      byDayOfWeek: zod.array(zod.number()),
+      shifts: zod.array(
+        zod.object({
+          date: zod.string(),
+          dayOfWeek: zod.number(),
+          shiftName: zod.string(),
+          shiftCategory: zod.string(),
+        }),
+      ),
+    })
+    .nullish(),
+});
+
+/**
+ * @summary List all attribute definitions
+ */
+export const ListAttributeDefinitionsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  createdAt: zod.date(),
+});
+export const ListAttributeDefinitionsResponse = zod.array(
+  ListAttributeDefinitionsResponseItem,
+);
+
+/**
+ * @summary Create a new attribute definition
+ */
+export const CreateAttributeDefinitionBody = zod.object({
+  name: zod.string(),
+});
+
+/**
+ * @summary Delete attribute definition
+ */
+export const DeleteAttributeDefinitionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Rename attribute definition
+ */
+export const UpdateAttributeDefinitionParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const UpdateAttributeDefinitionBody = zod.object({
+  name: zod.string(),
+});
+
+export const UpdateAttributeDefinitionResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  createdAt: zod.date(),
 });
 
 /**

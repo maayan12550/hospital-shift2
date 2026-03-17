@@ -54,6 +54,9 @@ router.post("/auto-assign", async (req, res) => {
     return;
   }
 
+  // Always clear existing entries for this date before re-assigning
+  await db.delete(schedulesTable).where(eq(schedulesTable.date, date));
+
   let shifts;
   if (shiftIds && shiftIds.length > 0) {
     shifts = await db.select().from(shiftsTable).where(inArray(shiftsTable.id, shiftIds));
@@ -69,10 +72,8 @@ router.post("/auto-assign", async (req, res) => {
     .where(eq(exceptionsTable.date, date));
   const excludedIds = new Set(exceptions.map(e => e.employeeId));
 
-  // Get existing schedules for this date to avoid double-assigning
-  const existingSchedules = await db.select().from(schedulesTable).where(eq(schedulesTable.date, date));
-  const assignedShiftIds = new Set(existingSchedules.map(s => s.shiftId));
-  const assignedEmployeeIds = new Set(existingSchedules.map(s => s.employeeId).filter((id): id is number => id !== null));
+  // Track who has been assigned today to avoid double-booking
+  const assignedEmployeeIds = new Set<number>();
 
   function getEligible(shift: typeof shifts[0]) {
     return allEmployees.filter(emp => {
@@ -97,12 +98,9 @@ router.post("/auto-assign", async (req, res) => {
   const newEntries: Array<{ date: string; shiftId: number; employeeId: number | null }> = [];
 
   for (const shift of shifts) {
-    if (assignedShiftIds.has(shift.id)) continue;
-
     for (let slot = 0; slot < shift.maxAssignees; slot++) {
       const eligible = getEligible(shift);
       if (eligible.length > 0) {
-        // Pick random eligible employee
         const chosen = eligible[Math.floor(Math.random() * eligible.length)];
         assignedEmployeeIds.add(chosen.id);
         newEntries.push({ date, shiftId: shift.id, employeeId: chosen.id });

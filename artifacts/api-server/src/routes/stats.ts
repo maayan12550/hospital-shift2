@@ -1,16 +1,22 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { schedulesTable, shiftsTable, employeesTable } from "@workspace/db/schema";
-import { eq, and, gte, lte, inArray, isNotNull } from "drizzle-orm";
+import { and, gte, lte, isNotNull, eq } from "drizzle-orm";
 
 const router = Router();
 
 router.get("/", async (req, res) => {
-  const { startDate, endDate } = req.query;
+  const { startDate, endDate, employeeId } = req.query;
   if (!startDate || !endDate) {
     res.status(400).json({ error: "startDate and endDate are required" });
     return;
   }
+
+  const baseConditions = [
+    gte(schedulesTable.date, startDate as string),
+    lte(schedulesTable.date, endDate as string),
+    isNotNull(schedulesTable.employeeId),
+  ];
 
   const schedules = await db.select({
     id: schedulesTable.id,
@@ -19,11 +25,7 @@ router.get("/", async (req, res) => {
     employeeId: schedulesTable.employeeId,
   })
     .from(schedulesTable)
-    .where(and(
-      gte(schedulesTable.date, startDate as string),
-      lte(schedulesTable.date, endDate as string),
-      isNotNull(schedulesTable.employeeId),
-    ));
+    .where(and(...baseConditions));
 
   const allEmployees = await db.select().from(employeesTable);
   const allShifts = await db.select().from(shiftsTable);
@@ -32,16 +34,18 @@ router.get("/", async (req, res) => {
   const shiftMap = new Map(allShifts.map(s => [s.id, s]));
 
   // By employee
-  const empStats = new Map<number, { totalShifts: number; byShiftType: Record<string, number> }>();
+  const empStats = new Map<number, { totalShifts: number; byShiftType: Record<string, number>; byDayOfWeek: number[] }>();
   for (const s of schedules) {
     if (!s.employeeId) continue;
     if (!empStats.has(s.employeeId)) {
-      empStats.set(s.employeeId, { totalShifts: 0, byShiftType: {} });
+      empStats.set(s.employeeId, { totalShifts: 0, byShiftType: {}, byDayOfWeek: [0, 0, 0, 0, 0, 0, 0] });
     }
     const stat = empStats.get(s.employeeId)!;
     stat.totalShifts++;
     const shiftName = shiftMap.get(s.shiftId)?.name ?? "Unknown";
     stat.byShiftType[shiftName] = (stat.byShiftType[shiftName] ?? 0) + 1;
+    const dow = new Date(s.date + "T12:00:00").getDay();
+    stat.byDayOfWeek[dow]++;
   }
 
   const byEmployee = allEmployees.map(emp => ({
@@ -49,6 +53,7 @@ router.get("/", async (req, res) => {
     employeeName: emp.name,
     totalShifts: empStats.get(emp.id)?.totalShifts ?? 0,
     byShiftType: empStats.get(emp.id)?.byShiftType ?? {},
+    byDayOfWeek: empStats.get(emp.id)?.byDayOfWeek ?? [0, 0, 0, 0, 0, 0, 0],
   })).sort((a, b) => b.totalShifts - a.totalShifts);
 
   // By shift type
@@ -63,42 +68,71 @@ router.get("/", async (req, res) => {
     totalAssignments: shiftStats.get(shift.id) ?? 0,
   })).sort((a, b) => b.totalAssignments - a.totalAssignments);
 
-  // By day
-  const dayStats = new Map<string, Map<number, number>>();
+  // By day — with employee breakdown
+  const dayMap = new Map<string, Map<number, { shiftCount: number; shiftNames: string[] }>>();
   for (const s of schedules) {
     if (!s.employeeId) continue;
-    if (!dayStats.has(s.date)) dayStats.set(s.date, new Map());
-    const dayMap = dayStats.get(s.date)!;
-    dayMap.set(s.employeeId, (dayMap.get(s.employeeId) ?? 0) + 1);
+    if (!dayMap.has(s.date)) dayMap.set(s.date, new Map());
+    const empMap2 = dayMap.get(s.date)!;
+    if (!empMap2.has(s.employeeId)) empMap2.set(s.employeeId, { shiftCount: 0, shiftNames: [] });
+    const empDay = empMap2.get(s.employeeId)!;
+    empDay.shiftCount++;
+    const shiftName = shiftMap.get(s.shiftId)?.name;
+    if (shiftName) empDay.shiftNames.push(shiftName);
   }
 
-  // Count total shifts per day (including unassigned)
-  const dayTotals = new Map<string, number>();
-  for (const s of schedules) {
-    dayTotals.set(s.date, (dayTotals.get(s.date) ?? 0) + 1);
-  }
+  const byDay = [...dayMap.keys()].sort().map(date => {
+    const empDayMap = dayMap.get(date)!;
+    const employees = [...empDayMap.entries()].map(([empId, data]) => ({
+      employeeId: empId,
+      employeeName: empMap.get(empId)?.name ?? "Unknown",
+      shiftCount: data.shiftCount,
+      shiftNames: data.shiftNames,
+    })).sort((a, b) => b.shiftCount - a.shiftCount);
 
-  const byDay = [...new Set([...dayStats.keys(), ...dayTotals.keys()])].sort().map(date => {
-    const empDayMap = dayStats.get(date);
-    let topEmployee: string | null = null;
-    let topEmployeeShifts = 0;
-    if (empDayMap) {
-      for (const [empId, count] of empDayMap.entries()) {
-        if (count > topEmployeeShifts) {
-          topEmployeeShifts = count;
-          topEmployee = empMap.get(empId)?.name ?? null;
-        }
-      }
-    }
     return {
       date,
-      topEmployee,
-      topEmployeeShifts,
-      totalShifts: dayTotals.get(date) ?? 0,
+      dayOfWeek: new Date(date + "T12:00:00").getDay(),
+      totalShifts: employees.reduce((s, e) => s + e.shiftCount, 0),
+      employees,
     };
   });
 
-  res.json({ byEmployee, byShiftType, byDay });
+  // Optional employee detail
+  let employeeDetail = null;
+  if (employeeId) {
+    const empId = parseInt(employeeId as string);
+    const emp = allEmployees.find(e => e.id === empId);
+    if (emp) {
+      const empSchedules = schedules.filter(s => s.employeeId === empId);
+      const byShiftTypeDetail: Record<string, number> = {};
+      const byDayOfWeek = [0, 0, 0, 0, 0, 0, 0];
+      const shifts = empSchedules.map(s => {
+        const shift = shiftMap.get(s.shiftId);
+        const dow = new Date(s.date + "T12:00:00").getDay();
+        byDayOfWeek[dow]++;
+        const shiftName = shift?.name ?? "Unknown";
+        byShiftTypeDetail[shiftName] = (byShiftTypeDetail[shiftName] ?? 0) + 1;
+        return {
+          date: s.date,
+          dayOfWeek: dow,
+          shiftName,
+          shiftCategory: shift?.category ?? "Unknown",
+        };
+      }).sort((a, b) => a.date.localeCompare(b.date));
+
+      employeeDetail = {
+        employeeId: empId,
+        employeeName: emp.name,
+        totalShifts: empSchedules.length,
+        byShiftType: byShiftTypeDetail,
+        byDayOfWeek,
+        shifts,
+      };
+    }
+  }
+
+  res.json({ byEmployee, byShiftType, byDay, employeeDetail });
 });
 
 export default router;

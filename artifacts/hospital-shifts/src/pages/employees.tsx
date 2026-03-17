@@ -1,27 +1,33 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   useListEmployees,
   useCreateEmployee,
   useUpdateEmployee,
   useDeleteEmployee,
-  getListEmployeesQueryKey
+  useListAttributeDefinitions,
+  useCreateAttributeDefinition,
+  useUpdateAttributeDefinition,
+  useDeleteAttributeDefinition,
+  getListEmployeesQueryKey,
+  getListAttributeDefinitionsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Edit2, Trash2, Shield, CheckCircle2, XCircle, Mail, Tag, X, ChevronDown, ChevronUp, Settings2 } from "lucide-react";
+import { Plus, Edit2, Trash2, CheckCircle2, XCircle, Mail, Tag, X, Settings2, Pencil } from "lucide-react";
 import {
   Button, Card, CardContent, Input, Label,
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Badge
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "../components/ui";
 import { cn } from "../lib/utils";
 
-const GLOBAL_ATTRS_KEY = "hospital-global-employee-attrs";
+const BUILTIN_ATTRS = [
+  { field: "departmentOnCall" as const, label: "כוננות מחלקה" },
+  { field: "er1" as const, label: "מיון 1" },
+  { field: "er2" as const, label: "מיון 2" },
+  { field: "wardOnCall" as const, label: "תורן מחלקות" },
+  { field: "geriatrics" as const, label: "תורן גריאטריה" },
+];
 
-function loadGlobalAttrs(): string[] {
-  try { return JSON.parse(localStorage.getItem(GLOBAL_ATTRS_KEY) ?? "[]"); } catch { return []; }
-}
-function saveGlobalAttrs(attrs: string[]) {
-  localStorage.setItem(GLOBAL_ATTRS_KEY, JSON.stringify(attrs));
-}
+type BuiltinField = typeof BUILTIN_ATTRS[number]["field"];
 
 function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -40,7 +46,7 @@ function CheckField({ label, checked, onChange }: { label: string; checked: bool
   );
 }
 
-const emptyForm = (globalAttrs: string[]) => ({
+const emptyForm = () => ({
   name: "",
   email: "",
   departmentOnCall: false,
@@ -48,31 +54,22 @@ const emptyForm = (globalAttrs: string[]) => ({
   er2: false,
   wardOnCall: false,
   geriatrics: false,
-  extraAttributes: Object.fromEntries(globalAttrs.map(a => [a, false])) as Record<string, boolean>,
+  extraAttributes: {} as Record<string, boolean>,
 });
 
 export default function EmployeesPage() {
   const queryClient = useQueryClient();
   const { data: employees = [], isLoading } = useListEmployees();
-
-  const [globalAttrs, setGlobalAttrs] = useState<string[]>(loadGlobalAttrs);
-  const [newAttrName, setNewAttrName] = useState("");
-  const [showAttrManager, setShowAttrManager] = useState(false);
+  const { data: attrDefs = [] } = useListAttributeDefinitions();
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState(emptyForm(globalAttrs));
+  const [form, setForm] = useState(emptyForm());
 
-  // Sync global attrs with form when they change
-  useEffect(() => {
-    setForm(prev => ({
-      ...prev,
-      extraAttributes: {
-        ...Object.fromEntries(globalAttrs.map(a => [a, prev.extraAttributes[a] ?? false])),
-        ...Object.fromEntries(Object.entries(prev.extraAttributes).filter(([k]) => !globalAttrs.includes(k))),
-      }
-    }));
-  }, [globalAttrs]);
+  const [showAttrManager, setShowAttrManager] = useState(false);
+  const [newAttrName, setNewAttrName] = useState("");
+  const [editingAttrId, setEditingAttrId] = useState<number | null>(null);
+  const [editingAttrName, setEditingAttrName] = useState("");
 
   const createMut = useCreateEmployee({
     mutation: {
@@ -80,7 +77,7 @@ export default function EmployeesPage() {
         queryClient.invalidateQueries({ queryKey: getListEmployeesQueryKey() });
         setShowForm(false);
         setEditingId(null);
-        setForm(emptyForm(globalAttrs));
+        setForm(emptyForm());
       }
     }
   });
@@ -90,7 +87,7 @@ export default function EmployeesPage() {
         queryClient.invalidateQueries({ queryKey: getListEmployeesQueryKey() });
         setShowForm(false);
         setEditingId(null);
-        setForm(emptyForm(globalAttrs));
+        setForm(emptyForm());
       }
     }
   });
@@ -98,14 +95,28 @@ export default function EmployeesPage() {
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListEmployeesQueryKey() }) }
   });
 
+  const createAttrMut = useCreateAttributeDefinition({
+    mutation: { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListAttributeDefinitionsQueryKey() }); setNewAttrName(""); } }
+  });
+  const updateAttrMut = useUpdateAttributeDefinition({
+    mutation: { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListAttributeDefinitionsQueryKey() }); setEditingAttrId(null); setEditingAttrName(""); } }
+  });
+  const deleteAttrMut = useDeleteAttributeDefinition({
+    mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListAttributeDefinitionsQueryKey() }) }
+  });
+
   const handleOpenAdd = () => {
     setEditingId(null);
-    setForm(emptyForm(globalAttrs));
+    setForm(emptyForm());
     setShowForm(true);
   };
 
   const handleOpenEdit = (emp: any) => {
     setEditingId(emp.id);
+    const extra: Record<string, boolean> = {};
+    for (const def of attrDefs) {
+      extra[def.name] = !!(emp.extraAttributes ?? {})[def.name];
+    }
     setForm({
       name: emp.name ?? "",
       email: emp.email ?? "",
@@ -114,10 +125,7 @@ export default function EmployeesPage() {
       er2: emp.er2,
       wardOnCall: emp.wardOnCall,
       geriatrics: emp.geriatrics,
-      extraAttributes: {
-        ...Object.fromEntries(globalAttrs.map(a => [a, (emp.extraAttributes ?? {})[a] ?? false])),
-        ...Object.fromEntries(Object.entries(emp.extraAttributes ?? {}).filter(([k]) => !globalAttrs.includes(k))),
-      },
+      extraAttributes: extra,
     });
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -126,18 +134,20 @@ export default function EmployeesPage() {
   const handleCancel = () => {
     setShowForm(false);
     setEditingId(null);
-    setForm(emptyForm(globalAttrs));
+    setForm(emptyForm());
   };
 
   const handleSave = () => {
     if (!form.name.trim()) return;
     const payload = {
-      ...form,
+      name: form.name.trim(),
       email: form.email.trim() || null,
-      er1: form.departmentOnCall ? form.er1 : false,
-      er2: form.departmentOnCall ? form.er2 : false,
-      wardOnCall: form.departmentOnCall ? form.wardOnCall : false,
-      geriatrics: form.departmentOnCall ? form.geriatrics : false,
+      departmentOnCall: form.departmentOnCall,
+      er1: form.er1,
+      er2: form.er2,
+      wardOnCall: form.wardOnCall,
+      geriatrics: form.geriatrics,
+      extraAttributes: form.extraAttributes,
     };
     if (editingId) updateMut.mutate({ id: editingId, data: payload });
     else createMut.mutate({ data: payload });
@@ -147,33 +157,39 @@ export default function EmployeesPage() {
     if (confirm("האם למחוק עובד זה?")) deleteMut.mutate({ id });
   };
 
-  const handleAddGlobalAttr = () => {
+  const handleAddAttr = () => {
     const name = newAttrName.trim();
-    if (!name || globalAttrs.includes(name)) return;
-    const updated = [...globalAttrs, name];
-    saveGlobalAttrs(updated);
-    setGlobalAttrs(updated);
-    setNewAttrName("");
+    if (!name) return;
+    createAttrMut.mutate({ data: { name } });
   };
 
-  const handleRemoveGlobalAttr = (name: string) => {
-    const updated = globalAttrs.filter(a => a !== name);
-    saveGlobalAttrs(updated);
-    setGlobalAttrs(updated);
+  const handleStartEditAttr = (id: number, name: string) => {
+    setEditingAttrId(id);
+    setEditingAttrName(name);
   };
+
+  const handleSaveAttr = (id: number) => {
+    const name = editingAttrName.trim();
+    if (!name) return;
+    updateAttrMut.mutate({ id, data: { name } });
+  };
+
+  const handleDeleteAttr = (id: number) => {
+    if (confirm("האם למחוק תכונה זו?")) deleteAttrMut.mutate({ id });
+  };
+
+  const allAttrKeys = attrDefs.map(d => d.name);
+  const isBusy = createMut.isPending || updateMut.isPending;
 
   const BoolIcon = ({ val }: { val: boolean }) =>
     val ? <CheckCircle2 className="w-5 h-5 text-primary mx-auto" /> : <XCircle className="w-5 h-5 text-muted-foreground/20 mx-auto" />;
 
-  const isBusy = createMut.isPending || updateMut.isPending;
-
   return (
     <div className="space-y-4">
-      {/* Page header */}
       <div className="flex justify-between items-center bg-card p-4 rounded-2xl border border-border/50 shadow-sm">
         <div>
           <h1 className="text-2xl font-bold">רופאים וצוות</h1>
-          <p className="text-muted-foreground text-sm mt-0.5">ניהול הגדרות ומאפייני סגל · {employees.length} עובדים</p>
+          <p className="text-muted-foreground text-sm mt-0.5">ניהול עובדים ותכונות · {employees.length} עובדים</p>
         </div>
         <div className="flex gap-2">
           <Button
@@ -183,8 +199,7 @@ export default function EmployeesPage() {
             className="gap-1.5"
           >
             <Settings2 className="w-4 h-4" />
-            ניהול תכונות גלובליות
-            {showAttrManager ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            ניהול תכונות
           </Button>
           {!showForm && (
             <Button onClick={handleOpenAdd} className="gap-2">
@@ -194,43 +209,75 @@ export default function EmployeesPage() {
         </div>
       </div>
 
-      {/* Global Attributes Manager */}
       {showAttrManager && (
-        <Card className="border-2 border-dashed border-primary/30 bg-primary/2">
+        <Card className="border-2 border-dashed border-primary/30">
           <CardContent className="p-5 space-y-4">
             <div className="flex items-center gap-2">
               <Tag className="w-4 h-4 text-primary" />
-              <h3 className="font-bold text-primary">תכונות גלובליות לכלל העובדים</h3>
+              <h3 className="font-bold text-primary">ניהול תכונות עובדים</h3>
               <span className="text-xs text-muted-foreground mr-auto">תכונות אלו יופיעו בטופס כל עובד</span>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {globalAttrs.length === 0 && (
-                <span className="text-sm text-muted-foreground">אין תכונות גלובליות. הוסף למטה.</span>
-              )}
-              {globalAttrs.map(attr => (
-                <div key={attr} className="flex items-center gap-1.5 bg-background border border-border rounded-full px-3 py-1">
-                  <span className="text-sm font-medium">{attr}</span>
-                  <button onClick={() => handleRemoveGlobalAttr(attr)} className="text-muted-foreground hover:text-destructive transition-colors">
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-muted-foreground">תכונות מובנות (לא ניתנות למחיקה)</p>
+              <div className="flex flex-wrap gap-2">
+                {BUILTIN_ATTRS.map(a => (
+                  <div key={a.field} className="flex items-center gap-1.5 bg-muted/40 border border-border rounded-full px-3 py-1">
+                    <span className="text-sm">{a.label}</span>
+                  </div>
+                ))}
+              </div>
             </div>
+
+            {attrDefs.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-muted-foreground">תכונות מותאמות אישית</p>
+                <div className="flex flex-col gap-2">
+                  {attrDefs.map(def => (
+                    <div key={def.id} className="flex items-center gap-2 bg-background border border-border rounded-lg px-3 py-2">
+                      {editingAttrId === def.id ? (
+                        <>
+                          <Input
+                            value={editingAttrName}
+                            onChange={e => setEditingAttrName(e.target.value)}
+                            onKeyDown={e => { if (e.key === "Enter") handleSaveAttr(def.id); if (e.key === "Escape") setEditingAttrId(null); }}
+                            className="flex-1 h-7 text-sm"
+                            autoFocus
+                          />
+                          <Button size="sm" className="h-7 px-2 text-xs" onClick={() => handleSaveAttr(def.id)}>שמור</Button>
+                          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingAttrId(null)}><X className="w-3.5 h-3.5" /></Button>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-sm flex-1 font-medium">{def.name}</span>
+                          <button onClick={() => handleStartEditAttr(def.id, def.name)} className="text-muted-foreground hover:text-primary transition-colors p-1">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button onClick={() => handleDeleteAttr(def.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex gap-2 max-w-sm">
               <Input
                 value={newAttrName}
                 onChange={e => setNewAttrName(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && handleAddGlobalAttr()}
-                placeholder="לדוג׳: מגדר, ותק, מחלקה..."
+                onKeyDown={e => e.key === "Enter" && handleAddAttr()}
+                placeholder="שם תכונה חדשה..."
                 className="flex-1"
               />
-              <Button type="button" onClick={handleAddGlobalAttr} size="sm">הוסף תכונה</Button>
+              <Button type="button" onClick={handleAddAttr} size="sm" disabled={!newAttrName.trim()}>הוסף תכונה</Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Inline Add/Edit Form */}
       {showForm && (
         <Card className="border-2 border-primary/30 shadow-md">
           <CardContent className="p-6">
@@ -242,7 +289,6 @@ export default function EmployeesPage() {
             </div>
 
             <div className="grid gap-5">
-              {/* Basic Info */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label>שם מלא *</Label>
@@ -264,44 +310,28 @@ export default function EmployeesPage() {
                 </div>
               </div>
 
-              {/* Global Attributes */}
-              {globalAttrs.length > 0 && (
-                <div className="space-y-2">
-                  <Label className="flex items-center gap-1.5 text-primary"><Tag className="w-3.5 h-3.5" /> תכונות גלובליות</Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {globalAttrs.map(attr => (
-                      <CheckField
-                        key={attr}
-                        label={attr}
-                        checked={!!form.extraAttributes[attr]}
-                        onChange={v => setForm(p => ({ ...p, extraAttributes: { ...p.extraAttributes, [attr]: v } }))}
-                      />
-                    ))}
-                  </div>
+              <div className="space-y-2">
+                <Label>תכונות ויכולות</Label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {BUILTIN_ATTRS.map(a => (
+                    <CheckField
+                      key={a.field}
+                      label={a.label}
+                      checked={!!form[a.field as BuiltinField]}
+                      onChange={v => setForm({ ...form, [a.field]: v })}
+                    />
+                  ))}
+                  {allAttrKeys.map(key => (
+                    <CheckField
+                      key={key}
+                      label={key}
+                      checked={!!form.extraAttributes[key]}
+                      onChange={v => setForm(p => ({ ...p, extraAttributes: { ...p.extraAttributes, [key]: v } }))}
+                    />
+                  ))}
                 </div>
-              )}
-
-              {/* Department Settings */}
-              <div className="bg-muted/30 p-4 rounded-xl border border-border/50 space-y-3">
-                <div className="flex items-center gap-2 text-primary font-semibold text-sm pb-1 border-b border-border/40">
-                  <Shield className="w-4 h-4" /> הגדרות מחלקה
-                </div>
-                <CheckField
-                  label="כוננות מחלקה (תנאי בסיס)"
-                  checked={form.departmentOnCall}
-                  onChange={v => setForm({ ...form, departmentOnCall: v })}
-                />
-                {form.departmentOnCall && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <CheckField label="מיון 1" checked={form.er1} onChange={v => setForm({ ...form, er1: v })} />
-                    <CheckField label="מיון 2" checked={form.er2} onChange={v => setForm({ ...form, er2: v })} />
-                    <CheckField label="תורן מחלקות" checked={form.wardOnCall} onChange={v => setForm({ ...form, wardOnCall: v })} />
-                    <CheckField label="תורן גריאטריה" checked={form.geriatrics} onChange={v => setForm({ ...form, geriatrics: v })} />
-                  </div>
-                )}
               </div>
 
-              {/* Actions */}
               <div className="flex justify-end gap-3 pt-2">
                 <Button variant="ghost" onClick={handleCancel}>ביטול</Button>
                 <Button onClick={handleSave} disabled={!form.name.trim() || isBusy}>
@@ -313,7 +343,6 @@ export default function EmployeesPage() {
         </Card>
       )}
 
-      {/* Employees Table */}
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
@@ -325,13 +354,11 @@ export default function EmployeesPage() {
                   <TableRow>
                     <TableHead>שם העובד</TableHead>
                     <TableHead>אימייל</TableHead>
-                    <TableHead className="text-center">כוננות</TableHead>
-                    <TableHead className="text-center">מיון 1</TableHead>
-                    <TableHead className="text-center">מיון 2</TableHead>
-                    <TableHead className="text-center">תורן מחלקות</TableHead>
-                    <TableHead className="text-center">גריאטריה</TableHead>
-                    {globalAttrs.map(a => (
-                      <TableHead key={a} className="text-center text-xs">{a}</TableHead>
+                    {BUILTIN_ATTRS.map(a => (
+                      <TableHead key={a.field} className="text-center text-xs whitespace-nowrap">{a.label}</TableHead>
+                    ))}
+                    {attrDefs.map(d => (
+                      <TableHead key={d.id} className="text-center text-xs whitespace-nowrap">{d.name}</TableHead>
                     ))}
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
@@ -339,7 +366,7 @@ export default function EmployeesPage() {
                 <TableBody>
                   {employees.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8 + globalAttrs.length} className="h-32 text-center text-muted-foreground">
+                      <TableCell colSpan={2 + BUILTIN_ATTRS.length + attrDefs.length + 1} className="h-32 text-center text-muted-foreground">
                         <div className="flex flex-col items-center gap-2">
                           <p>לא נמצאו עובדים במערכת</p>
                           <Button onClick={handleOpenAdd} variant="outline" size="sm">הוסף עובד ראשון</Button>
@@ -356,14 +383,12 @@ export default function EmployeesPage() {
                           </a>
                         ) : "—"}
                       </TableCell>
-                      <TableCell><BoolIcon val={emp.departmentOnCall} /></TableCell>
-                      <TableCell><BoolIcon val={emp.er1} /></TableCell>
-                      <TableCell><BoolIcon val={emp.er2} /></TableCell>
-                      <TableCell><BoolIcon val={emp.wardOnCall} /></TableCell>
-                      <TableCell><BoolIcon val={emp.geriatrics} /></TableCell>
-                      {globalAttrs.map(a => (
-                        <TableCell key={a} className="text-center">
-                          <BoolIcon val={!!(emp.extraAttributes ?? {})[a]} />
+                      {BUILTIN_ATTRS.map(a => (
+                        <TableCell key={a.field}><BoolIcon val={!!(emp as any)[a.field]} /></TableCell>
+                      ))}
+                      {attrDefs.map(d => (
+                        <TableCell key={d.id} className="text-center">
+                          <BoolIcon val={!!(emp.extraAttributes ?? {})[d.name]} />
                         </TableCell>
                       ))}
                       <TableCell>
